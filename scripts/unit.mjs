@@ -1,0 +1,5 @@
+// A single process also works in managed environments that proxy nested Node.
+import "../dist/test/unit/contracts.test.js";
+import "../dist/test/unit/coordinator.test.js";
+import "../dist/test/unit/graph.test.js";
+import "../dist/test/unit/fingerprint.test.js";

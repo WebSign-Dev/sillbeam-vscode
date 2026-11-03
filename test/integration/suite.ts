@@ -1,0 +1,512 @@
+import * as vscode from "vscode";
+import assert from "node:assert/strict";
+import path from "node:path";
+import { writeFile, readFile, mkdir, rm, chmod } from "node:fs/promises";
+import Mocha from "mocha";
+import type { SillbeamController } from "../../src/extension";
+import { detectCore, discoverApplications } from "../../src/core/CoreDetector";
+import { CoreCliClient } from "../../src/core/CoreCliClient";
+import {
+  parseArchitecture,
+  parseDoctor,
+} from "../../src/analysis/ReportParser";
+import { validateSvg, graphExit } from "../../src/views/GraphView";
+const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+async function until(
+  condition: () => boolean,
+  description: string,
+  ms = 20000,
+) {
+  const start = Date.now();
+  while (!condition()) {
+    if (Date.now() - start > ms) throw new Error(`Timed out: ${description}`);
+    await pause(50);
+  }
+}
+export async function run(): Promise<void> {
+  const mocha = new Mocha({ ui: "bdd", timeout: 60000 });
+  mocha.suite.emit("pre-require", global, "integration", mocha);
+  const root = vscode.workspace.workspaceFolders![0].uri.fsPath;
+  const backend = path.join(root, "backend");
+  const consumer = vscode.Uri.file(
+    path.join(backend, "src/Module/A/Consumer.php"),
+  );
+  let controller: SillbeamController;
+  describe("Real VS Code / Symfony / Core v0.3.0", () => {
+    before(async () => {
+      const extension = vscode.extensions.getExtension<SillbeamController>(
+        "WebSign-Dev.sillbeam-for-vs-code",
+      );
+      assert.ok(extension);
+      controller = await extension.activate();
+      await until(
+        () => !!controller.coordinator.snapshots.current,
+        "initial Core check",
+      );
+    });
+    it("recognizes backend/ and app/ plus multiple workspace roots with actual Core", async () => {
+      const backendApp = (await detectCore(backend)).application;
+      const app = (await detectCore(path.join(root, "app"))).application;
+      assert.ok(backendApp);
+      assert.ok(app);
+      assert.equal(backendApp.version, "v0.3.0");
+      const found = await discoverApplications([
+        backend,
+        path.join(root, "app"),
+      ]);
+      assert.equal(found.applications.length, 2);
+    });
+    it("save → real Core violation → Problems, hover, original explanations, navigation → correction", async () => {
+      const document = await vscode.workspace.openTextDocument(consumer);
+      await vscode.window.showTextDocument(document);
+      const original = document.getText();
+      const violation =
+        "<?php\nnamespace App\\Module\\A;\nfinal class Consumer { public function useTarget(\\App\\Module\\B\\Target $target): void {} }\n";
+      try {
+        const edit = new vscode.WorkspaceEdit();
+        edit.replace(
+          consumer,
+          new vscode.Range(0, 0, document.lineCount, 0),
+          violation,
+        );
+        assert.ok(await vscode.workspace.applyEdit(edit));
+        assert.equal(
+          controller.diagnostics.collection.get(consumer)?.length ?? 0,
+          0,
+        );
+        await document.save();
+        await until(
+          () =>
+            !!vscode.languages
+              .getDiagnostics(consumer)
+              .find((d) => d.source === "Sillbeam"),
+          "Problems finding",
+        );
+        const diagnostics = vscode.languages
+          .getDiagnostics(consumer)
+          .filter((d) => d.source === "Sillbeam");
+        assert.ok(diagnostics.length);
+        assert.equal(diagnostics[0].code, "code.undeclared_dependency");
+        assert.equal(diagnostics[0].range.start.line, 2);
+        const snapshot = controller.coordinator.snapshots.current!;
+        assert.equal(snapshot.report.status, "violations");
+        const generation = snapshot.generation;
+        const hovers = await vscode.commands.executeCommand<vscode.Hover[]>(
+          "vscode.executeHoverProvider",
+          consumer,
+          new vscode.Position(2, 10),
+        );
+        assert.ok(hovers?.length);
+        const hoverText = hovers
+          .flatMap((h) => h.contents)
+          .map((c) => (typeof c === "string" ? c : "value" in c ? c.value : ""))
+          .join("\n");
+        assert.match(hoverText.replaceAll("\\_", "_"), /undeclared_dependency/);
+        assert.match(hoverText, /Sillbeam/);
+        assert.equal(
+          controller.coordinator.snapshots.current?.generation,
+          generation,
+        );
+        await vscode.commands.executeCommand("sillbeam.showDiagnostics");
+        const text = vscode.window.activeTextEditor!.document.getText();
+        assert.match(text, /undeclared_dependency|Undeclared|declared/i);
+        assert.equal(
+          vscode.window.activeTextEditor!.document.uri.scheme,
+          "sillbeam",
+        );
+        await vscode.commands.executeCommand("sillbeam.showDiagnostics");
+        assert.equal(
+          controller.coordinator.snapshots.current?.generation,
+          generation,
+        );
+        const index = snapshot.report.findings.findIndex(
+          (f) => f.rule === "code.undeclared_dependency",
+        );
+        await vscode.commands.executeCommand("sillbeam.openLocation", {
+          generation,
+          index,
+        });
+        assert.equal(
+          vscode.window.activeTextEditor!.document.uri.toString(),
+          consumer.toString(),
+        );
+        assert.equal(vscode.window.activeTextEditor!.selection.start.line, 2);
+        assert.ok(controller.locationItems().length);
+        assert.ok(controller.architectureItems().length > 5);
+      } finally {
+        const edit = new vscode.WorkspaceEdit();
+        edit.replace(
+          consumer,
+          new vscode.Range(0, 0, document.lineCount, 0),
+          original,
+        );
+        await vscode.workspace.applyEdit(edit);
+        await document.save();
+      }
+      await until(
+        () => controller.coordinator.snapshots.current?.report.valid === true,
+        "corrected architecture",
+      );
+      await until(
+        () =>
+          !vscode.languages
+            .getDiagnostics(consumer)
+            .some((d) => d.source === "Sillbeam"),
+        "diagnostics removed",
+      );
+    });
+    it("runs Doctor without dropping repeated IDs and generates a safe real SVG outside application sources", async () => {
+      await vscode.commands.executeCommand("sillbeam.runDoctor");
+      assert.ok(controller.doctor);
+      assert.ok(
+        ["verified", "action required", "not verified"].includes(
+          controller.doctor.status,
+        ),
+      );
+      assert.ok(controller.doctorItems().length > 1);
+      await vscode.commands.executeCommand("sillbeam.generateGraph");
+      assert.notEqual(controller.graphState, "Not loaded");
+      assert.ok(controller.graphItems().length > 2);
+      const app = controller.coordinator.application!;
+      const client = new CoreCliClient("php", 60000);
+      const d = await client.run(
+        app,
+        ["sillbeam:doctor", "--format=json"],
+        new AbortController().signal,
+      );
+      assert.equal(parseDoctor(d.stdout, d.exitCode).schema_version, 1);
+    });
+    it("real Core supports descriptor inspection, focused graph and graph errors 3/4", async () => {
+      const app = controller.coordinator.application!;
+      const client = new CoreCliClient("php", 60000);
+      const signal = new AbortController().signal;
+      const inspected = await client.run(
+        app,
+        ["sillbeam:inspect:module", "App\\Module\\A\\AModule", "-v"],
+        signal,
+      );
+      assert.equal(inspected.exitCode, 0);
+      assert.match(inspected.stdout, /AModule/);
+      const output = path.join(root, "focused.svg");
+      try {
+        const focused = await client.run(
+          app,
+          [
+            "sillbeam:graph",
+            "--format=svg",
+            "--module=App\\Module\\A\\AModule",
+            `--output=${output}`,
+          ],
+          signal,
+        );
+        assert.equal(focused.exitCode, 0);
+        validateSvg(await readFile(output, "utf8"));
+      } finally {
+        await rm(output, { force: true });
+      }
+      const selection = await client.run(
+        app,
+        ["sillbeam:graph", "--module=MissingModule", `--output=${output}`],
+        signal,
+      );
+      assert.equal(selection.exitCode, 3);
+      const failed = await client.run(
+        app,
+        ["sillbeam:graph", `--output=${root}`],
+        signal,
+      );
+      assert.equal(failed.exitCode, 4);
+    });
+    it("ten real editor saves coalesce into one architecture process", async () => {
+      const proxy = path.join(root, "php-proxy.sh");
+      const log = path.join(root, "calls.log");
+      await writeFile(
+        proxy,
+        '#!/bin/sh\nprintf \"%s\\n\" \"$*\" >> \"' +
+          log +
+          '\"\nexec php \"$@\"\n',
+      );
+      await chmod(proxy, 0o700);
+      try {
+        await vscode.workspace
+          .getConfiguration("sillbeam")
+          .update("phpExecutable", proxy, vscode.ConfigurationTarget.Workspace);
+        await until(
+          () => !!controller.coordinator.snapshots.current,
+          "proxy reload",
+        );
+        await pause(500);
+        await writeFile(log, "");
+        const document = await vscode.workspace.openTextDocument(consumer);
+        const original = document.getText();
+        const start = Date.now();
+        for (let i = 0; i < 10; i++) {
+          const edit = new vscode.WorkspaceEdit();
+          edit.insert(
+            consumer,
+            new vscode.Position(document.lineCount, 0),
+            "\n",
+          );
+          await vscode.workspace.applyEdit(edit);
+          await document.save();
+        }
+        await until(
+          () => controller.coordinator.snapshots.current?.report.valid === true,
+          "coalesced saves",
+        );
+        await pause(400);
+        const calls = (await readFile(log, "utf8"))
+          .split("\n")
+          .filter(
+            (s) =>
+              s.includes("sillbeam:architecture") &&
+              s.includes("--format=json"),
+          );
+        assert.equal(calls.length, 1);
+        console.log(
+          JSON.stringify({
+            rapidSaves: {
+              saves: 10,
+              architectureProcesses: calls.length,
+              elapsedMs: Date.now() - start,
+            },
+          }),
+        );
+        const restore = new vscode.WorkspaceEdit();
+        restore.replace(
+          consumer,
+          new vscode.Range(0, 0, document.lineCount, 0),
+          original,
+        );
+        await vscode.workspace.applyEdit(restore);
+        await document.save();
+      } finally {
+        await vscode.workspace
+          .getConfiguration("sillbeam")
+          .update("phpExecutable", "php", vscode.ConfigurationTarget.Workspace);
+        await until(
+          () => !!controller.coordinator.snapshots.current,
+          "restore PHP",
+        );
+        await rm(proxy, { force: true });
+      }
+    });
+    it("100 real modules remain responsive and original findings stay ordered", async () => {
+      const generated = path.join(backend, "src/Module/Generated");
+      await mkdir(generated, { recursive: true });
+      try {
+        for (let i = 0; i < 100; i++) {
+          const dir = path.join(generated, `M${i}`);
+          await mkdir(dir, { recursive: true });
+          await writeFile(
+            path.join(dir, `M${i}Module.php`),
+            `<?php\nnamespace App\\Module\\Generated\\M${i};\n#[\\Sillbeam\\Core\\Module\\Attribute\\SillbeamModule]\nfinal class M${i}Module {}\n`,
+          );
+          await writeFile(
+            path.join(dir, "UseTarget.php"),
+            `<?php\nnamespace App\\Module\\Generated\\M${i};\nfinal class UseTarget { public function run(\\App\\Module\\B\\Target $target): void {} }\n`,
+          );
+        }
+        await vscode.commands.executeCommand("sillbeam.runCheck");
+        let ticks = 0;
+        const timer = setInterval(() => ticks++, 10);
+        const start = Date.now();
+        try {
+          await until(
+            () =>
+              !!controller.coordinator.snapshots.current &&
+              controller.coordinator.snapshots.current.report.modules.length >=
+                102,
+            "100 modules",
+          );
+          assert.ok(ticks > 1);
+          assert.ok(
+            controller.coordinator.snapshots.current!.report.findings.length >=
+              100,
+          );
+          console.log(
+            JSON.stringify({
+              performance: {
+                modules:
+                  controller.coordinator.snapshots.current!.report.modules
+                    .length,
+                findings:
+                  controller.coordinator.snapshots.current!.report.findings
+                    .length,
+                elapsedMs: Date.now() - start,
+                eventLoopTicks: ticks,
+              },
+            }),
+          );
+        } finally {
+          clearInterval(timer);
+        }
+      } finally {
+        await rm(generated, { recursive: true, force: true });
+        await vscode.commands.executeCommand("sillbeam.runCheck");
+        await until(
+          () => controller.coordinator.snapshots.current?.report.valid === true,
+          "cleanup generated modules",
+        );
+      }
+    });
+    it("Core returns real incomplete JSON and graph exit 2 after a syntax error", async () => {
+      const file = path.join(backend, "src/Module/A/Consumer.php");
+      const original = await readFile(file, "utf8");
+      try {
+        await writeFile(file, "<?php broken syntax !!!");
+        const app = controller.coordinator.application!;
+        const client = new CoreCliClient("php", 60000);
+        const r = await client.run(
+          app,
+          ["sillbeam:architecture", "--format=json"],
+          new AbortController().signal,
+        );
+        const report = parseArchitecture(r.stdout, r.exitCode);
+        assert.equal(r.exitCode, 2);
+        assert.equal(report.complete, false);
+        const graphFile = path.join(root, "incomplete.svg");
+        try {
+          const graph = await client.run(
+            app,
+            ["sillbeam:graph", "--format=svg", `--output=${graphFile}`],
+            new AbortController().signal,
+          );
+          graphExit(graph.exitCode);
+          assert.equal(graph.exitCode, 2);
+          validateSvg(await readFile(graphFile, "utf8"));
+        } finally {
+          await rm(graphFile, { force: true });
+        }
+      } finally {
+        await writeFile(file, original);
+        await vscode.commands.executeCommand("sillbeam.runCheck");
+        await until(
+          () => controller.coordinator.snapshots.current?.report.valid === true,
+          "syntax restoration: " +
+            controller.coordinator.phase +
+            " " +
+            controller.coordinator.error,
+        );
+      }
+    });
+    it("switches active application and reloads commands without stale diagnostics", async () => {
+      await vscode.workspace
+        .getConfiguration("sillbeam")
+        .update("applicationRoot", "app", vscode.ConfigurationTarget.Workspace);
+      await until(
+        () =>
+          controller.coordinator.application?.root === path.join(root, "app") &&
+          !!controller.coordinator.snapshots.current,
+        "app switch",
+      );
+      assert.equal(controller.diagnostics.locations.length, 0);
+      assert.equal(controller.doctor, undefined);
+      await vscode.commands.executeCommand("sillbeam.reload");
+      await until(() => !!controller.coordinator.snapshots.current, "reload");
+      const commands = await vscode.commands.getCommands();
+      for (const name of [
+        "runCheck",
+        "cancel",
+        "runDoctor",
+        "generateGraph",
+        "showDiagnostics",
+        "inspectModule",
+      ])
+        assert.ok(commands.includes(`sillbeam.${name}`));
+      await vscode.workspace
+        .getConfiguration("sillbeam")
+        .update(
+          "applicationRoot",
+          "backend",
+          vscode.ConfigurationTarget.Workspace,
+        );
+      await until(
+        () =>
+          controller.coordinator.application?.root === backend &&
+          !!controller.coordinator.snapshots.current,
+        "switch back",
+      );
+    });
+    it("cancel preserves completed architecture and explicit explanations open during a background load", async () => {
+      await vscode.workspace
+        .getConfiguration("sillbeam")
+        .update(
+          "autoRefreshDiagnostics",
+          false,
+          vscode.ConfigurationTarget.Workspace,
+        );
+      await until(
+        () => !!controller.coordinator.snapshots.current,
+        "fresh snapshot",
+      );
+      const snapshot = controller.coordinator.snapshots.current!;
+      const background = controller.showDiagnostics(false);
+      controller.cancel();
+      await background;
+      assert.equal(
+        controller.coordinator.snapshots.current,
+        snapshot,
+        "Cancel auxiliary output must preserve architecture",
+      );
+      await controller.text.show("Other", "Other document");
+      await Promise.all([
+        controller.showDiagnostics(false),
+        controller.showDiagnostics(true),
+      ]);
+      assert.equal(
+        vscode.window.activeTextEditor?.document.uri.path,
+        "/Architecture.txt",
+      );
+    });
+    it("onSave=false does not run through the filesystem watcher", async () => {
+      await vscode.workspace
+        .getConfiguration("sillbeam")
+        .update("onSave", false, vscode.ConfigurationTarget.Workspace);
+      await until(
+        () => !!controller.coordinator.snapshots.current,
+        "settings reload",
+      );
+      await pause(500);
+      const document = await vscode.workspace.openTextDocument(consumer);
+      const original = document.getText();
+      const edit = new vscode.WorkspaceEdit();
+      edit.insert(consumer, new vscode.Position(document.lineCount, 0), "\n");
+      await vscode.workspace.applyEdit(edit);
+      await document.save();
+      await pause(1000);
+      assert.equal(
+        controller.coordinator.snapshots.current,
+        undefined,
+        "Save must not trigger a Core check",
+      );
+      const restore = new vscode.WorkspaceEdit();
+      restore.replace(
+        consumer,
+        new vscode.Range(0, 0, document.lineCount, 0),
+        original,
+      );
+      await vscode.workspace.applyEdit(restore);
+      await document.save();
+      await vscode.workspace
+        .getConfiguration("sillbeam")
+        .update("onSave", true, vscode.ConfigurationTarget.Workspace);
+      await until(
+        () => !!controller.coordinator.snapshots.current,
+        "restore save setting",
+      );
+    });
+    it("deactivation disposes diagnostics and stops pending work", async () => {
+      controller.dispose();
+      assert.equal(controller.coordinator.snapshots.current, undefined);
+      assert.equal(controller.diagnostics.locations.length, 0);
+    });
+  });
+  await new Promise<void>((resolve, reject) =>
+    mocha.run((failures) =>
+      failures
+        ? reject(new Error(`${failures} integration tests failed`))
+        : resolve(),
+    ),
+  );
+}

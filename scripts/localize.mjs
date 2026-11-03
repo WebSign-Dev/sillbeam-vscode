@@ -1,0 +1,79 @@
+import fs from "node:fs";
+const de = {
+  "Saved files only": "Nur gespeicherte Dateien",
+  "{0} unsaved relevant documents": "{0} ungespeicherte relevante Dokumente",
+  "Inspect module (verbose)": "Modul ausführlich inspizieren",
+  "Source files changed during the check. Run Check again.":
+    "Quelldateien wurden während der Prüfung geändert. Architektur erneut prüfen.",
+  "No current Core output. Run the check again.":
+    "Keine aktuelle Core-Ausgabe. Prüfung erneut ausführen.",
+  "Stale output. Run the check again.":
+    "Veraltete Ausgabe. Prüfung erneut ausführen.",
+  "Select a Sillbeam application": "Sillbeam-Anwendung auswählen",
+  "Not loaded": "Nicht geladen",
+  "Trust this workspace before running Core.":
+    "Diesem Workspace vor der Core-Ausführung vertrauen.",
+  "Looking for Sillbeam applications…": "Sillbeam-Anwendungen werden gesucht…",
+  "Configured application root must be inside a workspace folder.":
+    "Die konfigurierte Anwendungswurzel muss innerhalb eines Workspace-Ordners liegen.",
+  "Previously selected": "Zuletzt ausgewählt",
+  Ready: "Bereit",
+  "No installed Sillbeam Core found. Install Core in your Symfony application and reload.":
+    "Kein installiertes Sillbeam Core gefunden. Core in der Symfony-Anwendung installieren und neu laden.",
+  "Unsaved changes: Core checks saved files only.":
+    "Ungespeicherte Änderungen: Core prüft nur gespeicherte Dateien.",
+  "Checking…": "Wird geprüft…",
+  "Waiting for changes": "Wartet auf Änderungen",
+  "Changes pending check": "Änderungen noch nicht geprüft",
+  "Execution error": "Ausführungsfehler",
+  Cancelled: "Abgebrochen",
+  "Incomplete analysis": "Unvollständige Analyse",
+  "Architecture valid": "Architektur gültig",
+  "Architecture violations": "Architekturverstöße",
+  "Active application": "Aktive Anwendung",
+  None: "Keine",
+  "Core version": "Core-Version",
+  "Findings / Modules / Projects": "Findings / Module / Projekte",
+  Duration: "Dauer",
+  "Last completed check": "Letzte vollständige Prüfung",
+  "Run Check": "Architektur prüfen",
+  "Full Core explanations": "Vollständige Core-Erklärungen",
+  Explanations: "Erklärungen",
+  "Select application": "Anwendung auswählen",
+  Reload: "Neu laden",
+  Cancel: "Abbrechen",
+  Settings: "Einstellungen",
+  "No current findings": "Keine aktuellen Findings",
+  "No file location": "Keine Dateiposition",
+  "Line {0}": "Zeile {0}",
+  "Open location": "Fundstelle öffnen",
+  "Run Doctor": "Doctor ausführen",
+  "Not verified": "Nicht geprüft",
+  "Generate graph": "Graph erzeugen",
+  "Focus on module": "Auf Modul fokussieren",
+  "Open graph": "Graph öffnen",
+  "This finding has no verified file and line.":
+    "Dieses Finding hat keine verifizierte Datei und Zeile.",
+  "Run Check before loading explanations.":
+    "Vor dem Laden der Erklärungen Architektur prüfen.",
+  Loading: "Wird geladen",
+  Loaded: "Geladen",
+  "Run Check before selecting a module.":
+    "Vor der Modulauswahl Architektur prüfen.",
+  "Select module descriptor": "Modul-Deskriptor auswählen",
+  "Inspect module": "Modul inspizieren",
+  "Sillbeam Graph": "Sillbeam-Graph",
+  "Generate a graph first.": "Zuerst einen Graph erzeugen.",
+};
+fs.writeFileSync(
+  "l10n/bundle.l10n.json",
+  JSON.stringify(
+    Object.fromEntries(Object.keys(de).map((s) => [s, s])),
+    null,
+    2,
+  ) + "\n",
+);
+fs.writeFileSync(
+  "l10n/bundle.l10n.de.json",
+  JSON.stringify(de, null, 2) + "\n",
+);

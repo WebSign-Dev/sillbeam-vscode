@@ -1,0 +1,1 @@
+{"name":"sillbeam-install-test-harness","publisher":"LocalTest","version":"0.0.1","engines":{"vscode":"^1.144.0"},"description":"Test-only host for validating the installed VSIX; never packaged."}

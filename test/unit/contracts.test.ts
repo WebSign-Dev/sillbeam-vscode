@@ -1,0 +1,238 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtemp, mkdir, writeFile, symlink } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import {
+  discoverApplications,
+  detectCore,
+  supportsCore,
+} from "../../src/core/CoreDetector";
+import {
+  parseArchitecture,
+  parseDoctor,
+} from "../../src/analysis/ReportParser";
+import { runProcess } from "../../src/core/CoreCliClient";
+import { SnapshotStore } from "../../src/analysis/SnapshotStore";
+import { resolveLocation } from "../../src/diagnostics/LocationResolver";
+const report = {
+  schema_version: 1,
+  status: "valid",
+  valid: true,
+  complete: true,
+  findings: [],
+  modules: [],
+  projects: [],
+};
+test("architecture keeps duplicates/order and handles all three exit statuses", () => {
+  for (const exit of [0, 1, 2]) {
+    const f = {
+      rule: "code.test",
+      message: "original",
+      context: {},
+      severity: "error",
+    };
+    const data = {
+      ...report,
+      status: ["valid", "violations", "unavailable"][exit],
+      valid: exit === 0,
+      complete: exit !== 2,
+      findings: exit ? [f, f] : [],
+    };
+    assert.deepEqual(parseArchitecture(JSON.stringify(data), exit), data);
+  }
+  assert.throws(() => parseArchitecture("garbage", 0));
+  assert.throws(() =>
+    parseArchitecture(JSON.stringify({ ...report, schema_version: 2 }), 0),
+  );
+  assert.throws(() => parseArchitecture(JSON.stringify(report), 2));
+  assert.throws(() =>
+    parseArchitecture(JSON.stringify({ ...report, complete: false }), 0),
+  );
+});
+test("doctor preserves repeated IDs and never promotes not verified", () => {
+  for (const [exit, status] of [
+    "verified",
+    "action required",
+    "not verified",
+  ].entries()) {
+    const check = {
+      id: "console.adapter",
+      status,
+      description: "Original",
+      detail: "detail",
+    };
+    const data = {
+      schema_version: 1,
+      status,
+      exit_code: exit,
+      summary: {
+        verified: exit === 0 ? 2 : 0,
+        "action required": exit === 1 ? 2 : 0,
+        "not verified": exit === 2 ? 2 : 0,
+      },
+      checks: [check, check],
+      errors: [],
+    };
+    assert.equal(parseDoctor(JSON.stringify(data), exit).checks.length, 2);
+  }
+});
+test("version floor rejects missing, prerelease and old Core", () => {
+  for (const v of ["0.2.9", "0.3.0-beta.1", "dev-main", ""])
+    assert.equal(supportsCore(v), false);
+  for (const v of ["v0.3.0", "0.3.1", "0.4.0", "1.0.0+build"])
+    assert.equal(supportsCore(v), true);
+});
+async function app(root: string, vendor = "vendor", version = "v0.3.0") {
+  await mkdir(path.join(root, vendor, "composer"), { recursive: true });
+  await mkdir(path.join(root, vendor, "websign-dev/sillbeam-core"), {
+    recursive: true,
+  });
+  await mkdir(path.join(root, "bin"), { recursive: true });
+  await writeFile(
+    path.join(root, "composer.json"),
+    JSON.stringify({ config: { "vendor-dir": vendor } }),
+  );
+  await writeFile(path.join(root, "bin/console"), "<?php");
+  await writeFile(
+    path.join(root, vendor, "websign-dev/sillbeam-core/composer.json"),
+    JSON.stringify({ name: "websign-dev/sillbeam-core" }),
+  );
+  await writeFile(
+    path.join(root, vendor, "composer/installed.json"),
+    JSON.stringify({
+      packages: [
+        {
+          name: "websign-dev/sillbeam-core",
+          version,
+          "install-path": "../websign-dev/sillbeam-core",
+        },
+      ],
+    }),
+  );
+}
+test("bounded recursive multi-root discovery with custom vendor and ignored dirs", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "sillbeam-discovery-"));
+  for (const name of ["root", "backend", "app", "apps/deep/api", "other"])
+    await app(path.join(root, name), name === "app" ? "deps" : "vendor");
+  await app(path.join(root, "node_modules/ignored"));
+  const results = await discoverApplications([root]);
+  assert.equal(results.applications.length, 5);
+  assert.ok(
+    results.applications.some((a) => a.root === path.join(root, "app")),
+  );
+  assert.equal(
+    (
+      await discoverApplications([
+        path.join(root, "root"),
+        path.join(root, "other"),
+      ])
+    ).applications.length,
+    2,
+  );
+  assert.equal(
+    (await detectCore(path.join(root, "absent"))).application,
+    undefined,
+  );
+  await app(path.join(root, "old"), "vendor", "v0.2.0");
+  assert.match((await detectCore(path.join(root, "old"))).reason!, /0.3.0/);
+  await symlink(root, path.join(root, "cycle"));
+  assert.equal((await discoverApplications([root])).applications.length, 5);
+});
+test("locations verify canonical paths, reject escapes and preserve 1-based lines", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "sillbeam-location-"));
+  await writeFile(path.join(root, "a.php"), "one\ntwo\n");
+  assert.equal(
+    (await resolveLocation(root, { file: "a.php", line: 2 }))?.line,
+    1,
+  );
+  assert.equal(
+    await resolveLocation(root, { file: "a.php", line: 0 }),
+    undefined,
+  );
+  await symlink("/etc/passwd", path.join(root, "escape.php"));
+  assert.equal(
+    await resolveLocation(root, { file: "escape.php", line: 1 }),
+    undefined,
+  );
+  assert.equal(
+    await resolveLocation(root, { file: "../outside.php", line: 1 }),
+    undefined,
+  );
+});
+test("process runner accepts exit 1, bounds output, times out and cancels real processes", async () => {
+  const r = await runProcess(
+    "php",
+    ["-r", 'echo "ok";exit(1);'],
+    os.tmpdir(),
+    2000,
+    new AbortController().signal,
+  );
+  assert.equal(r.exitCode, 1);
+  assert.equal(r.stdout.trim(), "ok");
+  await assert.rejects(
+    runProcess(
+      "php",
+      ["-r", "sleep(10);"],
+      os.tmpdir(),
+      20,
+      new AbortController().signal,
+    ),
+    /timed out/,
+  );
+  const c = new AbortController();
+  const running = runProcess(
+    "php",
+    ["-r", "sleep(10);"],
+    os.tmpdir(),
+    2000,
+    c.signal,
+  );
+  c.abort();
+  await assert.rejects(running, /cancelled/);
+  await assert.rejects(
+    runProcess(
+      "php",
+      ["-r", 'echo str_repeat("x",100000);'],
+      os.tmpdir(),
+      2000,
+      new AbortController().signal,
+      1000,
+    ),
+    /output limit/,
+  );
+});
+test("snapshot generation rejects obsolete reports and clears current data", () => {
+  const store = new SnapshotStore();
+  const old = store.invalidate();
+  const current = store.invalidate();
+  assert.equal(
+    store.publish(
+      old,
+      { root: "/a", version: "0.3.0" },
+      report as ReturnType<typeof parseArchitecture>,
+      1,
+    ),
+    undefined,
+  );
+  assert.ok(
+    store.publish(
+      current,
+      { root: "/a", version: "0.3.0" },
+      report as ReturnType<typeof parseArchitecture>,
+      1,
+    ),
+  );
+  store.invalidate();
+  assert.equal(store.current, undefined);
+});
+test("process output preserves UTF-8 characters split across real pipe chunks", async () => {
+  const r = await runProcess(
+    "php",
+    ["-r", "echo chr(0xc3);usleep(30000);echo chr(0xa4);"],
+    os.tmpdir(),
+    2000,
+    new AbortController().signal,
+  );
+  assert.equal(r.stdout, "ä");
+});
