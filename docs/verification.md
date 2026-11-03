@@ -1,5 +1,7 @@
 # Verifikation — 3. November 2026
 
+> Historischer Stand des Erstprototyps. Die späteren Korrekturen und aktuellen Nachweise stehen in [Code-Review-Fixes und UX](review-fixes.md).
+
 ## Umgebung und Herkunft
 
 Linux x64; Node 22.22.1; npm 9.2.0; PHP 8.5.4; Symfony FrameworkBundle 7.4 mit exakten Composer-Versionen aus `test/fixture/composer.lock`; offizieller VS-Code-Stable-Download **1.144.0** und offizielle API-Typen derselben Version. Die Mindestversion `^1.144.0` entspricht der tatsächlich installierten, heruntergeladenen und getesteten stabilen API; ältere Hosts werden bewusst nicht ungeprüft zugesichert. Referenzen: [Extension Manifest](https://code.visualstudio.com/api/references/extension-manifest), [VS-Code-API](https://code.visualstudio.com/api/references/vscode-api).

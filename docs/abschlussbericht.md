@@ -1,5 +1,7 @@
 # Abschlussbericht — Sillbeam for VS Code v0.1.0
 
+> Historischer Stand des Erstprototyps. Die späteren Korrekturen und aktuellen Nachweise stehen in [Code-Review-Fixes und UX](review-fixes.md).
+
 Stand: 3. November 2026. Lokaler Prototyp, keine Veröffentlichung. Lizenz nach ausdrücklicher Nutzerentscheidung: MIT. Während der Implementierung wurden keine Commits, Pushes, Tags oder Releases erstellt und die Referenz-Repositories nicht bearbeitet. Anschließend hat der Nutzer die sinnvoll aufgeteilten lokalen Commits für VS Code und die vorhandenen PhpStorm-Änderungen ausdrücklich beauftragt. Pushes, Tags, Releases und Veröffentlichungen sind weiterhin nicht freigegeben.
 
 ## 1. Projektstruktur
