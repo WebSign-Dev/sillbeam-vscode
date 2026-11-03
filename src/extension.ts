@@ -23,6 +23,7 @@ import {
 } from "./analysis/ReportParser";
 import { Snapshot } from "./analysis/SnapshotStore";
 import { fingerprint } from "./analysis/Fingerprint";
+import { isRelevantFile } from "./analysis/SourceFiles";
 import { settings } from "./configuration/Settings";
 import { DiagnosticProvider } from "./diagnostics/DiagnosticProvider";
 import { HoverProvider } from "./diagnostics/HoverProvider";
@@ -30,6 +31,7 @@ import { resolveLocation } from "./diagnostics/LocationResolver";
 import {
   Item,
   action,
+  row,
   SillbeamViewProvider,
 } from "./views/SillbeamViewProvider";
 import { OriginalTextProvider } from "./views/OriginalTextProvider";
@@ -45,6 +47,13 @@ export class SillbeamController implements vscode.Disposable {
     20,
   );
   doctor?: DoctorReport;
+  private doctorState: "idle" | "loading" | "ready" | "error" | "cancelled" =
+    "idle";
+  private doctorGeneration = 0;
+  private doctorAbort?: AbortController;
+  private graphGeneration = 0;
+  private graphAbort?: AbortController;
+  private readonly graphWork = new Set<Promise<void>>();
   notice = t("Select a Sillbeam application");
   originalState = t("Not loaded");
   graphState = t("Not loaded");
@@ -83,6 +92,7 @@ export class SillbeamController implements vscode.Disposable {
           return {
             report: parseArchitecture(r.stdout, r.exitCode),
             durationMs: r.durationMs,
+            sourceFingerprint: before,
           };
         } catch (e) {
           throw new Error(`${String(e)}\n${r.stderr.slice(0, 2000)}`);
@@ -113,7 +123,10 @@ export class SillbeamController implements vscode.Disposable {
       ),
       vscode.languages.registerHoverProvider(
         { scheme: "file" },
-        new HoverProvider(this.diagnostics),
+        new HoverProvider(
+          this.diagnostics,
+          () => this.coordinator.snapshots.current,
+        ),
       ),
       vscode.workspace.onDidSaveTextDocument((d) => this.saved(d)),
       vscode.workspace.onDidChangeTextDocument((e) => {
@@ -328,24 +341,9 @@ export class SillbeamController implements vscode.Disposable {
     const app = this.coordinator.application;
     if (!app || uri.scheme !== "file" || !inside(app.root, uri.fsPath))
       return false;
-    if (app.vendor && inside(app.vendor, uri.fsPath)) return false;
-    const relative = path.relative(app.root, uri.fsPath);
-    if (
-      relative
-        .split(path.sep)
-        .some((p) =>
-          [".git", "node_modules", "vendor", "var", "dist", "build"].includes(
-            p,
-          ),
-        )
-    )
-      return false;
-    return (
-      /\.(php|ya?ml|xml)$/i.test(uri.fsPath) ||
-      /^composer\.(json|lock)$/.test(path.basename(uri.fsPath)) ||
-      path.basename(uri.fsPath) === "console"
-    );
+    return isRelevantFile(app, uri.fsPath);
   }
+
   private saved(d: vscode.TextDocument): void {
     if (!this.relevant(d.uri)) return;
     this.invalidate();
@@ -376,6 +374,10 @@ export class SillbeamController implements vscode.Disposable {
     this.invalidateAuxiliary();
   }
   private invalidateAuxiliary(): void {
+    this.doctorGeneration++;
+    this.doctorAbort?.abort();
+    this.doctor = undefined;
+    this.doctorState = "idle";
     for (const c of this.auxiliary) c.abort();
     this.originalAbort?.abort();
     this.original = undefined;
@@ -414,6 +416,24 @@ export class SillbeamController implements vscode.Disposable {
     const label = snapshot ? this.reportStatus(snapshot) : this.phaseLabel();
     this.status.text = `$(shield) Sillbeam: ${label}`;
     this.status.tooltip = this.coordinator.error ?? this.notice;
+    for (const [key, value] of Object.entries({
+      hasApplication:
+        !!this.coordinator.application && vscode.workspace.isTrusted,
+      hasSnapshot: !!snapshot,
+      hasModules: !!snapshot?.report.modules.length,
+      hasGraph: !!this.graph,
+      doctorRunning: this.doctorState === "loading",
+      busy:
+        this.coordinator.phase === "running" ||
+        this.coordinator.phase === "queued" ||
+        this.auxiliary.size > 0 ||
+        (!!this.graphAbort && !this.graphAbort.signal.aborted),
+    }))
+      void vscode.commands.executeCommand(
+        "setContext",
+        `sillbeam.${key}`,
+        value,
+      );
   }
   private phaseLabel(): string {
     switch (this.coordinator.phase) {
@@ -441,117 +461,210 @@ export class SillbeamController implements vscode.Disposable {
   architectureItems(): Item[] {
     const app = this.coordinator.application,
       s = this.coordinator.snapshots.current;
+    const available = !!app && vscode.workspace.isTrusted;
+    const unsaved = vscode.workspace.textDocuments.filter(
+      (d) => d.isDirty && this.relevant(d.uri),
+    ).length;
+    const status = row(
+      s ? this.reportStatus(s) : this.phaseLabel(),
+      s ? t("Saved files only") : undefined,
+      s
+        ? s.report.complete
+          ? s.report.valid
+            ? "pass"
+            : "warning"
+          : "error"
+        : "shield",
+      this.coordinator.error ?? t("{0} unsaved relevant documents", unsaved),
+    );
     return [
-      new Item(
-        s ? this.reportStatus(s) : this.phaseLabel(),
-        [],
-        undefined,
-        this.coordinator.error,
+      status,
+      row(
+        t("Findings / Modules"),
+        s ? `${s.report.findings.length} / ${s.report.modules.length}` : "—",
+        "list-unordered",
+        s ? t("{0} projects", s.report.projects.length) : undefined,
       ),
-      new Item(
-        t("Saved files only"),
-        [],
-        undefined,
-        t(
-          "{0} unsaved relevant documents",
-          vscode.workspace.textDocuments.filter(
-            (d) => d.isDirty && this.relevant(d.uri),
-          ).length,
+      row(
+        t("Active application"),
+        app ? path.basename(app.root) : t("None"),
+        "folder",
+        app ? `${app.root}\nCore ${app.version}` : undefined,
+      ),
+      row(
+        t("Last check"),
+        s
+          ? `${new Date(s.finishedAt).toLocaleTimeString()} · ${s.durationMs} ms`
+          : "—",
+        "history",
+        s ? new Date(s.finishedAt).toLocaleString() : undefined,
+      ),
+      action(t("Run Check"), "sillbeam.runCheck", "play", available),
+      action(
+        t("Full Core explanations"),
+        "sillbeam.showDiagnostics",
+        "book",
+        !!s,
+        t("Run Check before loading explanations."),
+      ),
+      row(t("Explanations"), this.originalState, "info"),
+      new Item(t("More actions"), [
+        action(
+          t("Select application"),
+          "sillbeam.selectApplication",
+          "folder-opened",
         ),
-      ),
-      new Item(t("Active application"), [], undefined, app?.root ?? t("None")),
-      new Item(t("Core version"), [], undefined, app?.version ?? "—"),
-      ...(s
-        ? [
-            new Item(
-              t("Findings / Modules / Projects"),
-              [],
-              undefined,
-              `${s.report.findings.length} / ${s.report.modules.length} / ${s.report.projects.length}`,
-            ),
-            new Item(t("Duration"), [], undefined, `${s.durationMs} ms`),
-            new Item(
-              t("Last completed check"),
-              [],
-              undefined,
-              this.coordinator.lastSuccessful
-                ? new Date(this.coordinator.lastSuccessful).toLocaleString()
-                : "—",
-            ),
-          ]
-        : []),
-      action(t("Run Check"), "sillbeam.runCheck"),
-      action(t("Full Core explanations"), "sillbeam.showDiagnostics"),
-      new Item(t("Explanations"), [], undefined, this.originalState),
-      action(t("Select application"), "sillbeam.selectApplication"),
-      action(t("Reload"), "sillbeam.reload"),
-      action(t("Cancel"), "sillbeam.cancel"),
-      action(t("Inspect module"), "sillbeam.inspectModule"),
-      action(t("Inspect module (verbose)"), "sillbeam.inspectModuleVerbose"),
-      action(t("Settings"), "sillbeam.settings"),
+        action(t("Reload"), "sillbeam.reload", "refresh"),
+        action(
+          t("Cancel"),
+          "sillbeam.cancel",
+          "debug-stop",
+          this.coordinator.phase === "running" ||
+            this.coordinator.phase === "queued" ||
+            this.auxiliary.size > 0 ||
+            (!!this.graphAbort && !this.graphAbort.signal.aborted),
+        ),
+        action(
+          t("Inspect module"),
+          "sillbeam.inspectModule",
+          "symbol-class",
+          !!s?.report.modules.length,
+          s
+            ? t("Core reported no modules.")
+            : t("Run Check before selecting a module."),
+        ),
+        action(
+          t("Inspect module (verbose)"),
+          "sillbeam.inspectModuleVerbose",
+          "symbol-class",
+          !!s?.report.modules.length,
+          s
+            ? t("Core reported no modules.")
+            : t("Run Check before selecting a module."),
+        ),
+        action(t("Settings"), "sillbeam.settings", "settings-gear"),
+      ]),
     ];
   }
   locationItems(): Item[] {
     const s = this.coordinator.snapshots.current;
-    if (!s) return [new Item(t("No current findings"))];
+    if (!s) return [row(t("No current findings"), undefined, "info")];
     const groups = new Map<string, Item[]>();
     for (const [index, f] of s.report.findings.entries()) {
       const file =
         typeof f.context.file === "string"
           ? f.context.file
           : t("No file location");
-      const rows = groups.get(file) ?? [];
-      const label = `${typeof f.context.line === "number" ? t("Line {0}", f.context.line) + " · " : ""}${f.rule}`;
-      rows.push(
-        new Item(
-          label,
-          [],
-          {
-            command: "sillbeam.openLocation",
-            title: t("Open location"),
-            arguments: [{ generation: s.generation, index }],
-          },
-          f.message,
-        ),
+      const hasLine =
+        typeof f.context.line === "number" &&
+        Number.isSafeInteger(f.context.line) &&
+        f.context.line > 0;
+      const item = new Item(
+        hasLine ? t("Line {0}", f.context.line!) : t("No file location"),
+        [],
+        hasLine && typeof f.context.file === "string"
+          ? {
+              command: "sillbeam.openLocation",
+              title: t("Open location"),
+              arguments: [{ generation: s.generation, index }],
+            }
+          : undefined,
+        f.rule,
       );
+      item.tooltip = `${f.message}\n${file}${hasLine ? ":" + f.context.line : ""}\n${f.rule}`;
+      item.iconPath = new vscode.ThemeIcon("error");
+      const rows = groups.get(file) ?? [];
+      rows.push(item);
       groups.set(file, rows);
     }
-    return [...groups].map(
-      ([file, rows]) =>
-        new Item(
-          `${path.basename(file)} (${rows.length})`,
-          rows,
-          undefined,
-          file,
-        ),
-    );
+    return [...groups].map(([file, rows]) => {
+      const item = new Item(
+        path.basename(file),
+        rows,
+        undefined,
+        String(rows.length),
+      );
+      item.tooltip = file;
+      item.iconPath = new vscode.ThemeIcon("file-code");
+      return item;
+    });
   }
   doctorItems(): Item[] {
+    const icon = (status: string) =>
+      status === "verified"
+        ? "pass"
+        : status === "action required"
+          ? "warning"
+          : "question";
+    const phase =
+      this.doctorState === "loading"
+        ? t("Loading")
+        : this.doctorState === "error"
+          ? t("Execution error")
+          : this.doctorState === "cancelled"
+            ? t("Cancelled")
+            : t("Not verified");
     return [
-      action(t("Run Doctor"), "sillbeam.runDoctor"),
-      ...(this.doctor
-        ? [
-            new Item(this.doctor.status),
-            ...this.doctor.checks.map(
-              (c) =>
-                new Item(`${c.status} · ${c.id}`, [
-                  new Item(c.description),
-                  new Item(c.detail),
-                ]),
-            ),
-            ...this.doctor.errors.map(
-              (e) => new Item(e.code, [new Item(e.message)]),
-            ),
-          ]
-        : [new Item(t("Not verified"))]),
+      row(
+        this.doctor?.status ?? phase,
+        undefined,
+        this.doctor
+          ? icon(this.doctor.status)
+          : this.doctorState === "loading"
+            ? "loading~spin"
+            : this.doctorState === "error"
+              ? "error"
+              : "question",
+      ),
+      action(
+        t("Run Doctor"),
+        "sillbeam.runDoctor",
+        "checklist",
+        !!this.coordinator.application && this.doctorState !== "loading",
+      ),
+      ...(this.doctor?.checks.map((c) =>
+        row(
+          c.description,
+          c.status,
+          icon(c.status),
+          `${c.id}\n${c.description}\n${c.detail}`,
+        ),
+      ) ?? []),
+      ...(this.doctor?.errors.map((e) => row(e.message, e.code, "error")) ??
+        []),
     ];
   }
   graphItems(): Item[] {
+    const status = row(
+      this.graphState,
+      undefined,
+      this.graphState === t("Loading") ? "loading~spin" : "type-hierarchy",
+    );
+    if (this.graph) status.resourceUri = vscode.Uri.file(this.graph.file);
     return [
-      new Item(this.graphState),
-      action(t("Generate graph"), "sillbeam.generateGraph"),
-      action(t("Focus on module"), "sillbeam.focusGraph"),
-      action(t("Open graph"), "sillbeam.openGraph"),
+      status,
+      action(
+        t("Generate graph"),
+        "sillbeam.generateGraph",
+        "refresh",
+        !!this.coordinator.application,
+      ),
+      action(
+        t("Focus on module"),
+        "sillbeam.focusGraph",
+        "target",
+        !!this.coordinator.snapshots.current?.report.modules.length,
+        this.coordinator.snapshots.current
+          ? t("Core reported no modules.")
+          : t("Run Check before selecting a module."),
+      ),
+      action(
+        t("Open graph"),
+        "sillbeam.openGraph",
+        "preview",
+        !!this.graph,
+        t("Generate a graph first."),
+      ),
     ];
   }
   async openLocation(value: unknown): Promise<void> {
@@ -587,48 +700,79 @@ export class SillbeamController implements vscode.Disposable {
     const snapshot = this.coordinator.snapshots.current;
     if (!app || !snapshot)
       throw new Error(t("Run Check before loading explanations."));
-    if (this.original?.snapshot === snapshot) {
-      if (show) await this.text.show("Architecture", this.original.text);
-      return;
-    }
     if (this.originalTask) {
       await this.originalTask;
-      if (this.coordinator.snapshots.current !== snapshot) return;
-      if (this.original?.snapshot === snapshot) {
-        if (show) await this.text.show("Architecture", this.original.text);
-        return;
-      }
+      if (this.coordinator.snapshots.current === snapshot)
+        return this.showDiagnostics(show);
+      return;
     }
     const controller = new AbortController();
     this.originalAbort = controller;
     this.auxiliary.add(controller);
+    const current = () =>
+      !controller.signal.aborted &&
+      !this.disposed &&
+      this.originalAbort === controller &&
+      this.coordinator.snapshots.current === snapshot;
+    const verify = async () => {
+      if (!current()) return false;
+      const evidence = await fingerprint(app, controller.signal);
+      if (!current()) return false;
+      if (evidence !== snapshot.sourceFingerprint) {
+        this.notice = t(
+          "Saved sources differ from this snapshot. Run Check again.",
+        );
+        this.invalidate();
+        return false;
+      }
+      return true;
+    };
     this.originalState = t("Loading");
     this.refresh();
     const task = (async () => {
       try {
+        if (!(await verify())) return;
+        if (this.original?.snapshot === snapshot) {
+          this.originalState = t("Loaded");
+          if (show) await this.text.show("Architecture", this.original.text);
+          return;
+        }
         const r = await this.client(app).run(
           app,
           ["sillbeam:architecture", "--all", "-v"],
           controller.signal,
         );
-        if (![0, 1, 2].includes(r.exitCode))
-          throw new Error(r.stderr || `Exit ${r.exitCode}`);
-        if (
-          this.coordinator.snapshots.current !== snapshot ||
-          controller.signal.aborted
-        )
-          return;
+        if (!current()) return;
+        const expected =
+          snapshot.report.status === "valid"
+            ? 0
+            : snapshot.report.status === "violations"
+              ? 1
+              : 2;
+        if (r.exitCode !== expected || !r.stdout.trim())
+          throw new Error(
+            t(
+              "Core text does not match this snapshot (exit {0}, expected {1}). Run Check again.",
+              r.exitCode,
+              expected,
+            ),
+          );
+        if (!(await verify())) return;
         this.original = { snapshot, text: r.stdout };
         this.originalState = t("Loaded");
         if (show) await this.text.show("Architecture", r.stdout);
         else this.text.update("Architecture", r.stdout);
       } catch (e) {
-        if (this.coordinator.snapshots.current === snapshot) {
-          this.originalState = controller.signal.aborted
-            ? t("Cancelled")
-            : String(e);
-          if (!controller.signal.aborted) throw e;
+        if (current()) {
+          this.originalState = t("Execution error");
+          throw e;
         }
+        if (
+          this.originalAbort === controller &&
+          this.coordinator.snapshots.current === snapshot &&
+          controller.signal.aborted
+        )
+          this.originalState = t("Cancelled");
       } finally {
         this.auxiliary.delete(controller);
         if (this.originalAbort === controller) this.originalAbort = undefined;
@@ -645,11 +789,12 @@ export class SillbeamController implements vscode.Disposable {
   private async auxiliaryRun<T>(
     title: string,
     operation: (app: Application, signal: AbortSignal) => Promise<T>,
+    controller = new AbortController(),
   ): Promise<T | undefined> {
     const app = this.ensureApplication();
     if (!app) return;
-    const controller = new AbortController();
     this.auxiliary.add(controller);
+    this.refresh();
     try {
       return await vscode.window.withProgress(
         {
@@ -678,37 +823,72 @@ export class SillbeamController implements vscode.Disposable {
       );
     } finally {
       this.auxiliary.delete(controller);
+      this.refresh();
     }
   }
   async runDoctor(): Promise<void> {
-    const result = await this.auxiliaryRun(
-      t("Run Doctor"),
-      async (app, signal) => {
-        const r = await this.client(app).run(
-          app,
-          ["sillbeam:doctor", "--format=json"],
-          signal,
-        );
-        return parseDoctor(r.stdout, r.exitCode);
-      },
-    );
-    if (result) this.doctor = result;
+    this.ensureApplication();
+    const request = ++this.doctorGeneration;
+    this.doctorAbort?.abort();
+    const controller = new AbortController();
+    this.doctorAbort = controller;
+    this.doctor = undefined;
+    this.doctorState = "loading";
     this.refresh();
+    try {
+      const result = await this.auxiliaryRun(
+        t("Run Doctor"),
+        async (app, signal) => {
+          const r = await this.client(app).run(
+            app,
+            ["sillbeam:doctor", "--format=json"],
+            signal,
+          );
+          return parseDoctor(r.stdout, r.exitCode);
+        },
+        controller,
+      );
+      if (request !== this.doctorGeneration || this.disposed) return;
+      this.doctor = result;
+      this.doctorState = result ? "ready" : "cancelled";
+    } catch (e) {
+      if (request === this.doctorGeneration && !this.disposed) {
+        this.doctorState = "error";
+        throw e;
+      }
+    } finally {
+      if (this.doctorAbort === controller) this.doctorAbort = undefined;
+      this.refresh();
+    }
   }
-  private async selectModule(): Promise<string | undefined> {
+  private async selectModule(
+    signal?: AbortSignal,
+  ): Promise<string | undefined> {
     const snapshot = this.coordinator.snapshots.current;
     if (!snapshot) throw new Error(t("Run Check before selecting a module."));
-    const selected = await vscode.window.showQuickPick(
-      snapshot.report.modules.map((m) => ({
-        label: m.id,
-        description: m.class,
-        detail: `${m.scope} · ${m.project ?? "shared"}`,
-        descriptor: m.class,
-      })),
-      { title: t("Select module descriptor") },
-    );
-    if (this.coordinator.snapshots.current !== snapshot) return;
-    return selected?.descriptor;
+    if (!snapshot.report.modules.length)
+      throw new Error(t("Core reported no modules."));
+    if (signal?.aborted) return;
+    const cancellation = new vscode.CancellationTokenSource();
+    const cancel = () => cancellation.cancel();
+    signal?.addEventListener("abort", cancel, { once: true });
+    try {
+      const selected = await vscode.window.showQuickPick(
+        snapshot.report.modules.map((m) => ({
+          label: m.id,
+          description: m.class,
+          detail: `${m.scope} · ${m.project ?? "shared"}`,
+          descriptor: m.class,
+        })),
+        { title: t("Select module descriptor") },
+        cancellation.token,
+      );
+      if (this.coordinator.snapshots.current !== snapshot) return;
+      return selected?.descriptor;
+    } finally {
+      signal?.removeEventListener("abort", cancel);
+      cancellation.dispose();
+    }
   }
   async inspectModule(verbose: boolean): Promise<void> {
     const descriptor = await this.selectModule();
@@ -729,53 +909,80 @@ export class SillbeamController implements vscode.Disposable {
     if (result !== undefined) await this.text.show("Module", result);
   }
   async generateGraph(focus = false): Promise<void> {
-    const descriptor = focus ? await this.selectModule() : undefined;
-    if (focus && !descriptor) return;
-    this.graphState = t("Loading");
-    this.refresh();
+    const task = this.exportGraph(focus);
+    this.graphWork.add(task);
     try {
+      await task;
+    } finally {
+      this.graphWork.delete(task);
+    }
+  }
+  private async exportGraph(focus: boolean): Promise<void> {
+    const app = this.ensureApplication();
+    if (!app) return;
+    const request = ++this.graphGeneration;
+    this.graphAbort?.abort();
+    const controller = new AbortController();
+    this.graphAbort = controller;
+    let ownedDirectory: string | undefined;
+    const current = () =>
+      request === this.graphGeneration &&
+      !controller.signal.aborted &&
+      !this.disposed &&
+      this.coordinator.application === app;
+    try {
+      this.graphState = t("Loading");
+      this.refresh();
+      const descriptor = focus
+        ? await this.selectModule(controller.signal)
+        : undefined;
+      if (!current() || (focus && !descriptor)) {
+        if (request === this.graphGeneration && !this.disposed)
+          this.graphState = t("Cancelled");
+        return;
+      }
+      this.graphState = t("Loading");
+      this.refresh();
       const result = await this.auxiliaryRun(
         t("Generate graph"),
-        async (app, signal) => {
+        async (application, signal) => {
           const cache = this.context.globalStorageUri.fsPath;
           await mkdir(cache, { recursive: true });
           const canonical = await realpath(cache);
-          if (inside(app.root, canonical))
+          if (inside(application.root, canonical))
             throw new Error("Graph cache must be outside application sources");
-          const directory = await mkdtemp(path.join(canonical, "graph-"));
-          const file = path.join(directory, "architecture.svg");
-          try {
-            const r = await this.client(app).run(
-              app,
-              [
-                "sillbeam:graph",
-                "--format=svg",
-                `--output=${file}`,
-                ...(descriptor ? [`--module=${descriptor}`] : []),
-              ],
-              signal,
-            );
-            graphExit(r.exitCode);
-            const info = await lstat(file);
-            if (
-              !info.isFile() ||
-              info.isSymbolicLink() ||
-              info.size > 16 * 1024 * 1024 ||
-              !inside(directory, await realpath(file))
-            )
-              throw new Error("Unsafe graph output");
-            const svg = await readFile(file, "utf8");
-            validateSvg(svg);
-            return { file, svg, root: app.root, exitCode: r.exitCode };
-          } catch (e) {
-            await rm(directory, { recursive: true, force: true });
-            throw e;
-          }
+          ownedDirectory = await mkdtemp(path.join(canonical, "graph-"));
+          const file = path.join(ownedDirectory, "architecture.svg");
+          if (signal.aborted) throw new Error("Process cancelled");
+          const r = await this.client(application).run(
+            application,
+            [
+              "sillbeam:graph",
+              "--format=svg",
+              `--output=${file}`,
+              ...(descriptor ? [`--module=${descriptor}`] : []),
+            ],
+            signal,
+          );
+          graphExit(r.exitCode);
+          const info = await lstat(file);
+          if (
+            !info.isFile() ||
+            info.isSymbolicLink() ||
+            info.size > 16 * 1024 * 1024 ||
+            !inside(ownedDirectory, await realpath(file))
+          )
+            throw new Error("Unsafe graph output");
+          const svg = await readFile(file, "utf8");
+          validateSvg(svg);
+          return { file, svg, root: application.root, exitCode: r.exitCode };
         },
+        controller,
       );
-      if (result) {
-        this.clearGraph();
+      if (result && current()) {
+        const old = this.graph;
         this.graph = result;
+        ownedDirectory = undefined;
         this.graphState =
           result.exitCode === 2
             ? t("Incomplete analysis")
@@ -783,13 +990,31 @@ export class SillbeamController implements vscode.Disposable {
               ? t("Architecture violations")
               : t("Loaded");
         this.openGraph();
-      } else this.graphState = t("Cancelled");
+        if (old) await this.removeGraphDirectory(path.dirname(old.file));
+      } else if (request === this.graphGeneration && !this.disposed)
+        this.graphState = t("Cancelled");
     } catch (e) {
-      this.graphState = String(e);
-      throw e;
+      if (current()) {
+        this.graphState = t("Execution error");
+        throw e;
+      }
     } finally {
+      if (ownedDirectory) await this.removeGraphDirectory(ownedDirectory);
+      if (this.graphAbort === controller) this.graphAbort = undefined;
       this.refresh();
     }
+  }
+  private async removeGraphDirectory(directory: string): Promise<void> {
+    const work = rm(directory, { recursive: true, force: true });
+    this.graphWork.add(work);
+    try {
+      await work;
+    } finally {
+      this.graphWork.delete(work);
+    }
+  }
+  async settled(): Promise<void> {
+    while (this.graphWork.size) await Promise.allSettled([...this.graphWork]);
   }
   openGraph(): void {
     if (!this.graph || this.graph.root !== this.coordinator.application?.root)
@@ -804,18 +1029,22 @@ export class SillbeamController implements vscode.Disposable {
     this.panel.webview.html = graphHtml(this.graph.svg);
   }
   private clearGraph(): void {
+    this.graphGeneration++;
+    this.graphAbort?.abort();
     const old = this.graph;
     this.graph = undefined;
     this.panel?.dispose();
     this.panel = undefined;
     this.graphState = t("Not loaded");
-    if (old) void rm(path.dirname(old.file), { recursive: true, force: true });
+    if (old) void this.removeGraphDirectory(path.dirname(old.file));
   }
   cancel(): void {
     if (this.liveTimer) clearTimeout(this.liveTimer);
     this.liveTimer = undefined;
     for (const c of this.auxiliary) c.abort();
     this.originalAbort?.abort();
+    this.graphAbort?.abort();
+    this.doctorAbort?.abort();
     if (
       this.coordinator.phase === "running" ||
       this.coordinator.phase === "queued" ||
@@ -846,7 +1075,9 @@ export async function activate(
   await active.reload();
   return active;
 }
-export function deactivate(): void {
-  active?.dispose();
+export async function deactivate(): Promise<void> {
+  const controller = active;
   active = undefined;
+  controller?.dispose();
+  await controller?.settled();
 }

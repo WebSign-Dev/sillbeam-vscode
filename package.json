@@ -62,68 +62,88 @@
         "command": "sillbeam.runCheck",
         "title": "%command.runCheck%",
         "category": "Sillbeam",
-        "icon": "$(play)"
+        "icon": "$(play)",
+        "enablement": "sillbeam.hasApplication"
       },
       {
         "command": "sillbeam.reload",
         "title": "%command.reload%",
-        "category": "Sillbeam"
+        "category": "Sillbeam",
+        "icon": "$(refresh)"
       },
       {
         "command": "sillbeam.selectApplication",
         "title": "%command.selectApplication%",
-        "category": "Sillbeam"
+        "category": "Sillbeam",
+        "icon": "$(folder-opened)"
       },
       {
         "command": "sillbeam.cancel",
         "title": "%command.cancel%",
         "category": "Sillbeam",
-        "icon": "$(debug-stop)"
+        "icon": "$(debug-stop)",
+        "enablement": "sillbeam.busy"
       },
       {
         "command": "sillbeam.showDiagnostics",
         "title": "%command.showDiagnostics%",
-        "category": "Sillbeam"
+        "category": "Sillbeam",
+        "icon": "$(book)",
+        "enablement": "sillbeam.hasSnapshot"
       },
       {
         "command": "sillbeam.runDoctor",
         "title": "%command.runDoctor%",
-        "category": "Sillbeam"
+        "category": "Sillbeam",
+        "icon": "$(checklist)",
+        "enablement": "sillbeam.hasApplication && !sillbeam.doctorRunning"
       },
       {
         "command": "sillbeam.generateGraph",
         "title": "%command.generateGraph%",
-        "category": "Sillbeam"
+        "category": "Sillbeam",
+        "icon": "$(refresh)",
+        "enablement": "sillbeam.hasApplication"
       },
       {
         "command": "sillbeam.focusGraph",
         "title": "%command.focusGraph%",
-        "category": "Sillbeam"
+        "category": "Sillbeam",
+        "icon": "$(target)",
+        "enablement": "sillbeam.hasModules"
       },
       {
         "command": "sillbeam.openGraph",
         "title": "%command.openGraph%",
-        "category": "Sillbeam"
+        "category": "Sillbeam",
+        "icon": "$(preview)",
+        "enablement": "sillbeam.hasGraph"
       },
       {
         "command": "sillbeam.inspectModule",
         "title": "%command.inspectModule%",
-        "category": "Sillbeam"
+        "category": "Sillbeam",
+        "icon": "$(symbol-class)",
+        "enablement": "sillbeam.hasModules"
       },
       {
         "command": "sillbeam.inspectModuleVerbose",
         "title": "%command.inspectModuleVerbose%",
-        "category": "Sillbeam"
+        "category": "Sillbeam",
+        "icon": "$(microscope)",
+        "enablement": "sillbeam.hasModules"
       },
       {
         "command": "sillbeam.settings",
         "title": "%command.settings%",
-        "category": "Sillbeam"
+        "category": "Sillbeam",
+        "icon": "$(settings-gear)"
       },
       {
         "command": "sillbeam.openLocation",
         "title": "%command.openLocation%",
-        "category": "Sillbeam"
+        "category": "Sillbeam",
+        "icon": "$(go-to-file)"
       }
     ],
     "configuration": {
@@ -228,6 +248,31 @@
         {
           "command": "sillbeam.cancel",
           "when": "view == sillbeam.architecture",
+          "group": "navigation"
+        },
+        {
+          "command": "sillbeam.showDiagnostics",
+          "when": "view == sillbeam.architecture",
+          "group": "navigation"
+        },
+        {
+          "command": "sillbeam.runDoctor",
+          "when": "view == sillbeam.doctor",
+          "group": "navigation"
+        },
+        {
+          "command": "sillbeam.generateGraph",
+          "when": "view == sillbeam.graph",
+          "group": "navigation"
+        },
+        {
+          "command": "sillbeam.focusGraph",
+          "when": "view == sillbeam.graph",
+          "group": "navigation"
+        },
+        {
+          "command": "sillbeam.openGraph",
+          "when": "view == sillbeam.graph",
           "group": "navigation"
         }
       ]

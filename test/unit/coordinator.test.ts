@@ -19,7 +19,7 @@ test("rapid changes collapse, stale reports cannot publish, cancel never overlap
       max = Math.max(max, active);
       await pause(30);
       active--;
-      return { report, durationMs: 30 };
+      return { report, durationMs: 30, sourceFingerprint: "evidence" };
     },
     () => {},
   );
@@ -47,7 +47,7 @@ test("application switch discards pending result and dispose never publishes", a
   const c = new AnalysisCoordinator(
     async () => {
       await pause(25);
-      return { report, durationMs: 25 };
+      return { report, durationMs: 25, sourceFingerprint: "evidence" };
     },
     () => {},
   );

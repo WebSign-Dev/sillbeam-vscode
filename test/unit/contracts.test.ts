@@ -212,6 +212,7 @@ test("snapshot generation rejects obsolete reports and clears current data", () 
       { root: "/a", version: "0.3.0" },
       report as ReturnType<typeof parseArchitecture>,
       1,
+      "evidence",
     ),
     undefined,
   );
@@ -221,6 +222,7 @@ test("snapshot generation rejects obsolete reports and clears current data", () 
       { root: "/a", version: "0.3.0" },
       report as ReturnType<typeof parseArchitecture>,
       1,
+      "evidence",
     ),
   );
   store.invalidate();

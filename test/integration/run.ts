@@ -63,6 +63,12 @@ async function main() {
       workspace,
       "--no-sandbox",
       "--disable-gpu",
+      ...(process.env.SILLBEAM_VISUAL_QA === "1" && !restricted
+        ? [
+            "--remote-debugging-port=9239",
+            "--remote-debugging-address=127.0.0.1",
+          ]
+        : []),
       ...(restricted ? [] : ["--disable-workspace-trust"]),
       "--skip-welcome",
       "--skip-release-notes",

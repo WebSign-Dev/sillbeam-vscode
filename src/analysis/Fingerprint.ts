@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { readdir } from "node:fs/promises";
 import path from "node:path";
 import { Application, inside } from "../core/CoreDetector";
+import { isRelevantFile, excludedSourceDirectories } from "./SourceFiles";
 /** Saved source/configuration evidence; never follows directory symlinks. */
 export async function fingerprint(
   app: Application,
@@ -25,22 +26,19 @@ export async function fingerprint(
       if (app.vendor && inside(app.vendor, file)) continue;
       if (entry.isSymbolicLink()) continue;
       if (entry.isDirectory()) {
-        if (
-          ![".git", "node_modules", "vendor", "var", "dist", "build"].includes(
-            entry.name,
-          )
-        )
-          queue.push(file);
-      } else if (
-        entry.isFile() &&
-        (/\.(?:php|ya?ml|xml|json|lock)$/i.test(entry.name) ||
-          entry.name === "console")
-      ) {
+        if (!excludedSourceDirectories.has(entry.name)) queue.push(file);
+      } else if (entry.isFile() && isRelevantFile(app, file)) {
         if (++files > 100000)
           throw new Error("Source snapshot file limit exceeded");
-        hash.update(path.relative(app.root, file));
+        const content = createHash("sha256");
         for await (const chunk of createReadStream(file, { signal }))
-          hash.update(chunk);
+          content.update(chunk);
+        hash.update(
+          JSON.stringify([
+            path.relative(app.root, file),
+            content.digest("hex"),
+          ]),
+        );
       }
     }
   }

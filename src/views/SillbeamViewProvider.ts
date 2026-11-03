@@ -36,8 +36,33 @@ export class SillbeamViewProvider
     this.emitter.dispose();
   }
 }
-export function action(label: string, command: string): Item {
-  const item = new Item(label, [], { command, title: label });
-  item.iconPath = new vscode.ThemeIcon("play");
+export function action(
+  label: string,
+  command: string,
+  icon = "play",
+  enabled = true,
+  reason?: string,
+): Item {
+  const item = new Item(
+    label,
+    [],
+    enabled ? { command, title: label } : undefined,
+    enabled ? undefined : vscode.l10n.t("Unavailable"),
+  );
+  item.contextValue = "sillbeamAction";
+  item.iconPath = new vscode.ThemeIcon(icon);
+  if (!enabled)
+    item.tooltip = reason ?? vscode.l10n.t("Select a Sillbeam application");
+  return item;
+}
+export function row(
+  label: string,
+  description: string | undefined,
+  icon: string,
+  tooltip?: string,
+): Item {
+  const item = new Item(label, [], undefined, description);
+  item.iconPath = new vscode.ThemeIcon(icon);
+  if (tooltip) item.tooltip = tooltip;
   return item;
 }

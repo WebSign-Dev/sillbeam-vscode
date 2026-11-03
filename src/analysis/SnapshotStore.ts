@@ -1,6 +1,7 @@
 import { Application } from "../core/CoreDetector";
 import { ArchitectureReport } from "./ReportParser";
 export interface Snapshot {
+  readonly sourceFingerprint: string;
   generation: number;
   application: Application;
   report: ArchitectureReport;
@@ -22,10 +23,12 @@ export class SnapshotStore {
     application: Application,
     report: ArchitectureReport,
     durationMs: number,
+    sourceFingerprint: string,
   ): Snapshot | undefined {
     if (!this.isCurrent(generation)) return;
     return (this.current = {
       generation,
+      sourceFingerprint,
       application,
       report,
       durationMs,

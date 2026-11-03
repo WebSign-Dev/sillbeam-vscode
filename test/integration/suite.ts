@@ -1,3 +1,5 @@
+import { captureHover } from "./visual";
+import { registerReviewTests } from "./review";
 import * as vscode from "vscode";
 import assert from "node:assert/strict";
 import path from "node:path";
@@ -24,7 +26,13 @@ async function until(
   }
 }
 export async function run(): Promise<void> {
-  const mocha = new Mocha({ ui: "bdd", timeout: 60000 });
+  const mocha = new Mocha({
+    ui: "bdd",
+    timeout: 60000,
+    ...(process.env.SILLBEAM_TEST_GREP
+      ? { grep: process.env.SILLBEAM_TEST_GREP }
+      : {}),
+  });
   mocha.suite.emit("pre-require", global, "integration", mocha);
   const root = vscode.workspace.workspaceFolders![0].uri.fsPath;
   const backend = path.join(root, "backend");
@@ -103,10 +111,23 @@ export async function run(): Promise<void> {
           .join("\n");
         assert.match(hoverText.replaceAll("\\_", "_"), /undeclared_dependency/);
         assert.match(hoverText, /Sillbeam/);
+        assert.ok(
+          !hoverText.includes(
+            new vscode.MarkdownString().appendText(
+              snapshot.report.findings[0].message,
+            ).value,
+          ),
+          "custom hover must supplement the native diagnostic message",
+        );
+        assert.equal(
+          diagnostics[0].message,
+          snapshot.report.findings[0].message,
+        );
         assert.equal(
           controller.coordinator.snapshots.current?.generation,
           generation,
         );
+        await captureHover(root, snapshot.report.findings[0].message);
         await vscode.commands.executeCommand("sillbeam.showDiagnostics");
         const text = vscode.window.activeTextEditor!.document.getText();
         assert.match(text, /undeclared_dependency|Undeclared|declared/i);
@@ -496,10 +517,19 @@ export async function run(): Promise<void> {
         "restore save setting",
       );
     });
-    it("deactivation disposes diagnostics and stops pending work", async () => {
-      controller.dispose();
-      assert.equal(controller.coordinator.snapshots.current, undefined);
-      assert.equal(controller.diagnostics.locations.length, 0);
+    registerReviewTests(() => controller, root);
+    describe("Final cleanup", () => {
+      it("deactivation disposes diagnostics and stops pending work", async () => {
+        await controller.generateGraph();
+        const file = controller.graphItems()[0].resourceUri!;
+        const pending = controller.generateGraph();
+        controller.dispose();
+        await pending;
+        await controller.settled();
+        await assert.rejects(readFile(file.fsPath));
+        assert.equal(controller.coordinator.snapshots.current, undefined);
+        assert.equal(controller.diagnostics.locations.length, 0);
+      });
     });
   });
   await new Promise<void>((resolve, reject) =>

@@ -17,7 +17,11 @@ export class AnalysisCoordinator {
     private readonly analyze: (
       app: Application,
       signal: AbortSignal,
-    ) => Promise<{ report: ArchitectureReport; durationMs: number }>,
+    ) => Promise<{
+      report: ArchitectureReport;
+      durationMs: number;
+      sourceFingerprint: string;
+    }>,
     private readonly changed: () => void,
   ) {}
   setApplication(app: Application | undefined): void {
@@ -73,6 +77,7 @@ export class AnalysisCoordinator {
             app,
             result.report,
             result.durationMs,
+            result.sourceFingerprint,
           );
           if (snapshot) {
             this.phase = "ready";

@@ -149,10 +149,64 @@ p.contributes = {
     ],
   },
 };
-p.contributes.commands.find((c) => c.command === "sillbeam.runCheck").icon =
-  "$(play)";
-p.contributes.commands.find((c) => c.command === "sillbeam.cancel").icon =
-  "$(debug-stop)";
+const icons = {
+  runCheck: "play",
+  reload: "refresh",
+  selectApplication: "folder-opened",
+  cancel: "debug-stop",
+  showDiagnostics: "book",
+  runDoctor: "checklist",
+  generateGraph: "refresh",
+  focusGraph: "target",
+  openGraph: "preview",
+  inspectModule: "symbol-class",
+  inspectModuleVerbose: "microscope",
+  settings: "settings-gear",
+  openLocation: "go-to-file",
+};
+const conditions = {
+  runCheck: "sillbeam.hasApplication",
+  cancel: "sillbeam.busy",
+  showDiagnostics: "sillbeam.hasSnapshot",
+  runDoctor: "sillbeam.hasApplication && !sillbeam.doctorRunning",
+  generateGraph: "sillbeam.hasApplication",
+  focusGraph: "sillbeam.hasModules",
+  openGraph: "sillbeam.hasGraph",
+  inspectModule: "sillbeam.hasModules",
+  inspectModuleVerbose: "sillbeam.hasModules",
+};
+for (const command of p.contributes.commands) {
+  const name = command.command.split(".").at(-1);
+  command.icon = `$(${icons[name]})`;
+  if (conditions[name]) command.enablement = conditions[name];
+}
+p.contributes.menus["view/title"].push(
+  {
+    command: "sillbeam.showDiagnostics",
+    when: "view == sillbeam.architecture",
+    group: "navigation",
+  },
+  {
+    command: "sillbeam.runDoctor",
+    when: "view == sillbeam.doctor",
+    group: "navigation",
+  },
+  {
+    command: "sillbeam.generateGraph",
+    when: "view == sillbeam.graph",
+    group: "navigation",
+  },
+  {
+    command: "sillbeam.focusGraph",
+    when: "view == sillbeam.graph",
+    group: "navigation",
+  },
+  {
+    command: "sillbeam.openGraph",
+    when: "view == sillbeam.graph",
+    group: "navigation",
+  },
+);
 p.license = "MIT";
 fs.writeFileSync("package.json", JSON.stringify(p, null, 2) + "\n");
 fs.writeFileSync("package.nls.json", JSON.stringify(en, null, 2) + "\n");
