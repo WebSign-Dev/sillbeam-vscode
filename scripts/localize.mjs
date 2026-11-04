@@ -1,5 +1,10 @@
 import fs from "node:fs";
 const de = {
+  Architecture: "Architektur",
+  Findings: "Findings",
+  Modules: "Module",
+  Details: "Details",
+  "Core explanations": "Core-Erklärungen",
   "Sillbeam · Architecture": "Sillbeam · Architektur",
   "Core reported no modules.": "Core hat keine Module gemeldet.",
   "Rule: {0}": "Regel: {0}",

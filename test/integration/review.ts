@@ -203,13 +203,13 @@ sys.stdout.buffer.write(r.stdout);sys.stderr.buffer.write(r.stderr);sys.exit(r.r
       await fresh();
     });
     it("native views keep hierarchy, compact paths, semantic action icons and disabled unavailable actions", async () => {
-      const rows = c().architectureItems();
-      assert.equal(rows[1].label, "Findings / Modules");
-      assert.equal(rows[2].description, "backend");
-      assert.ok(String(rows[2].tooltip).includes(appRoot));
-      assert.equal(rows[4].command?.command, "sillbeam.runCheck");
-      assert.equal(rows[5].command?.command, "sillbeam.showDiagnostics");
-      assert.ok(rows.at(-1)!.children.length > 0);
+      const state = c().architectureState();
+      assert.equal(state.application, "backend");
+      assert.equal(state.applicationPath, appRoot);
+      assert.equal(state.canRun, true);
+      assert.equal(state.canInspect, true);
+      assert.ok(!c().views.has("sillbeam.architecture"));
+      assert.ok(c().architectureView);
       await c().reload();
       assert.equal(c().graphItems().at(-1)!.command, undefined);
       assert.equal(c().graphItems().at(-1)!.description, "Unavailable");
@@ -269,7 +269,7 @@ sys.stdout.buffer.write(r.stdout);sys.stderr.buffer.write(r.stderr);sys.exit(r.r
         await c().showDiagnostics(false);
         assert.equal(c().originalState, "Loaded");
         assert.ok(
-          !JSON.stringify(c().architectureItems()).includes(
+          !JSON.stringify(c().architectureState()).includes(
             "REVIEW_PRIVATE_VALUE",
           ),
         );
@@ -364,7 +364,7 @@ sys.stdout.buffer.write(r.stdout);sys.stderr.buffer.write(r.stderr);sys.exit(r.r
         await pause(400);
         assert.equal((await calls("json")).length - count, 1);
         assert.ok(
-          !JSON.stringify(c().architectureItems()).includes(
+          !JSON.stringify(c().architectureState()).includes(
             "REVIEW_PRIVATE_VALUE",
           ),
         );
@@ -381,16 +381,9 @@ sys.stdout.buffer.write(r.stdout);sys.stderr.buffer.write(r.stderr);sys.exit(r.r
     it("native Cancel action refreshes during auxiliary work", async () => {
       await fresh();
       const observed: boolean[] = [];
-      const listener = c()
-        .views.get("sillbeam.architecture")!
-        .onDidChangeTreeData(() =>
-          observed.push(
-            !!c()
-              .architectureItems()
-              .at(-1)!
-              .children.find((x) => x.command?.command === "sillbeam.cancel"),
-          ),
-        );
+      const listener = c().architectureView.onDidChange(() =>
+        observed.push(c().architectureState().busy),
+      );
       await gate("before-graph");
       const count = (await calls("graph")).length;
       const task = c().generateGraph();

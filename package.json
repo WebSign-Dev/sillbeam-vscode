@@ -222,7 +222,8 @@
       "sillbeam": [
         {
           "id": "sillbeam.architecture",
-          "name": "%view.architecture%"
+          "name": "%view.architecture%",
+          "type": "webview"
         },
         {
           "id": "sillbeam.locations",
@@ -240,21 +241,6 @@
     },
     "menus": {
       "view/title": [
-        {
-          "command": "sillbeam.runCheck",
-          "when": "view == sillbeam.architecture",
-          "group": "navigation"
-        },
-        {
-          "command": "sillbeam.cancel",
-          "when": "view == sillbeam.architecture",
-          "group": "navigation"
-        },
-        {
-          "command": "sillbeam.showDiagnostics",
-          "when": "view == sillbeam.architecture",
-          "group": "navigation"
-        },
         {
           "command": "sillbeam.runDoctor",
           "when": "view == sillbeam.doctor",

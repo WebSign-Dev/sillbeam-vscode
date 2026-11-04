@@ -153,7 +153,10 @@ export async function run(): Promise<void> {
         );
         assert.equal(vscode.window.activeTextEditor!.selection.start.line, 2);
         assert.ok(controller.locationItems().length);
-        assert.ok(controller.architectureItems().length > 5);
+        assert.equal(
+          controller.architectureState().findings,
+          snapshot.report.findings.length,
+        );
       } finally {
         const edit = new vscode.WorkspaceEdit();
         edit.replace(

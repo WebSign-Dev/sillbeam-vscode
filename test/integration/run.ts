@@ -17,6 +17,7 @@ async function main() {
   );
   let executable = process.env.VSCODE_EXECUTABLE_PATH;
   const installed = process.argv.includes("--installed");
+  const architecture = process.argv.includes("--architecture");
   const restricted =
     process.env.SILLBEAM_TEST_UNTRUSTED === "1" ||
     process.argv.includes("--untrusted");
@@ -54,7 +55,13 @@ async function main() {
       : extensionDevelopmentPath,
     extensionTestsPath: path.resolve(
       __dirname,
-      installed ? "installed.js" : restricted ? "trust.js" : "suite.js",
+      architecture
+        ? "architecture.js"
+        : installed
+          ? "installed.js"
+          : restricted
+            ? "trust.js"
+            : "suite.js",
     ),
     ...(executable
       ? { vscodeExecutablePath: executable }

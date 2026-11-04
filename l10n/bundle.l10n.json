@@ -1,4 +1,9 @@
 {
+  "Architecture": "Architecture",
+  "Findings": "Findings",
+  "Modules": "Modules",
+  "Details": "Details",
+  "Core explanations": "Core explanations",
   "Sillbeam · Architecture": "Sillbeam · Architecture",
   "Core reported no modules.": "Core reported no modules.",
   "Rule: {0}": "Rule: {0}",

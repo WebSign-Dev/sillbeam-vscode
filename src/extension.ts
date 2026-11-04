@@ -34,6 +34,10 @@ import {
   row,
   SillbeamViewProvider,
 } from "./views/SillbeamViewProvider";
+import {
+  ArchitectureViewProvider,
+  ArchitectureViewState,
+} from "./views/ArchitectureViewProvider";
 import { OriginalTextProvider } from "./views/OriginalTextProvider";
 import { graphExit, graphHtml, validateSvg } from "./views/GraphView";
 const t = vscode.l10n.t;
@@ -42,6 +46,7 @@ export class SillbeamController implements vscode.Disposable {
   readonly coordinator: AnalysisCoordinator;
   readonly text = new OriginalTextProvider();
   readonly views = new Map<string, SillbeamViewProvider>();
+  readonly architectureView: ArchitectureViewProvider;
   readonly status = vscode.window.createStatusBarItem(
     vscode.StatusBarAlignment.Left,
     20,
@@ -103,8 +108,17 @@ export class SillbeamController implements vscode.Disposable {
     this.status.command = "sillbeam.runCheck";
     this.status.show();
     this.registerCommands();
+    this.architectureView = new ArchitectureViewProvider(() =>
+      this.architectureState(),
+    );
+    this.disposables.push(
+      this.architectureView,
+      vscode.window.registerWebviewViewProvider(
+        "sillbeam.architecture",
+        this.architectureView,
+      ),
+    );
     for (const [id, items] of [
-      ["sillbeam.architecture", () => this.architectureItems()],
       ["sillbeam.locations", () => this.locationItems()],
       ["sillbeam.doctor", () => this.doctorItems()],
       ["sillbeam.graph", () => this.graphItems()],
@@ -412,6 +426,7 @@ export class SillbeamController implements vscode.Disposable {
   private refresh(): void {
     if (this.disposed) return;
     for (const view of this.views.values()) view.refresh();
+    this.architectureView?.refresh();
     const snapshot = this.coordinator.snapshots.current;
     const label = snapshot ? this.reportStatus(snapshot) : this.phaseLabel();
     this.status.text = `$(shield) Sillbeam: ${label}`;
@@ -458,93 +473,50 @@ export class SillbeamController implements vscode.Disposable {
         ? t("Architecture valid")
         : t("Architecture violations");
   }
-  architectureItems(): Item[] {
+  architectureState(): ArchitectureViewState {
     const app = this.coordinator.application,
-      s = this.coordinator.snapshots.current;
-    const available = !!app && vscode.workspace.isTrusted;
-    const unsaved = vscode.workspace.textDocuments.filter(
-      (d) => d.isDirty && this.relevant(d.uri),
-    ).length;
-    const status = row(
-      s ? this.reportStatus(s) : this.phaseLabel(),
-      s ? t("Saved files only") : undefined,
-      s
-        ? s.report.complete
-          ? s.report.valid
-            ? "pass"
-            : "warning"
-          : "error"
-        : "shield",
-      this.coordinator.error ?? t("{0} unsaved relevant documents", unsaved),
-    );
-    return [
+      snapshot = this.coordinator.snapshots.current,
+      phase = this.coordinator.phase;
+    const tone: ArchitectureViewState["tone"] = snapshot
+      ? snapshot.report.complete
+        ? snapshot.report.valid
+          ? "valid"
+          : "violations"
+        : "incomplete"
+      : phase === "running" || phase === "queued"
+        ? "running"
+        : phase === "error"
+          ? "error"
+          : "neutral";
+    const status = snapshot
+      ? this.reportStatus(snapshot)
+      : phase === "idle"
+        ? app
+          ? t("Ready")
+          : t("Select a Sillbeam application")
+        : this.phaseLabel();
+    return {
+      tone,
       status,
-      row(
-        t("Findings / Modules"),
-        s ? `${s.report.findings.length} / ${s.report.modules.length}` : "—",
-        "list-unordered",
-        s ? t("{0} projects", s.report.projects.length) : undefined,
-      ),
-      row(
-        t("Active application"),
-        app ? path.basename(app.root) : t("None"),
-        "folder",
-        app ? `${app.root}\nCore ${app.version}` : undefined,
-      ),
-      row(
-        t("Last check"),
-        s
-          ? `${new Date(s.finishedAt).toLocaleTimeString()} · ${s.durationMs} ms`
-          : "—",
-        "history",
-        s ? new Date(s.finishedAt).toLocaleString() : undefined,
-      ),
-      action(t("Run Check"), "sillbeam.runCheck", "play", available),
-      action(
-        t("Full Core explanations"),
-        "sillbeam.showDiagnostics",
-        "book",
-        !!s,
-        t("Run Check before loading explanations."),
-      ),
-      row(t("Explanations"), this.originalState, "info"),
-      new Item(t("More actions"), [
-        action(
-          t("Select application"),
-          "sillbeam.selectApplication",
-          "folder-opened",
-        ),
-        action(t("Reload"), "sillbeam.reload", "refresh"),
-        action(
-          t("Cancel"),
-          "sillbeam.cancel",
-          "debug-stop",
-          this.coordinator.phase === "running" ||
-            this.coordinator.phase === "queued" ||
-            this.auxiliary.size > 0 ||
-            (!!this.graphAbort && !this.graphAbort.signal.aborted),
-        ),
-        action(
-          t("Inspect module"),
-          "sillbeam.inspectModule",
-          "symbol-class",
-          !!s?.report.modules.length,
-          s
-            ? t("Core reported no modules.")
-            : t("Run Check before selecting a module."),
-        ),
-        action(
-          t("Inspect module (verbose)"),
-          "sillbeam.inspectModuleVerbose",
-          "symbol-class",
-          !!s?.report.modules.length,
-          s
-            ? t("Core reported no modules.")
-            : t("Run Check before selecting a module."),
-        ),
-        action(t("Settings"), "sillbeam.settings", "settings-gear"),
-      ]),
-    ];
+      findings: snapshot?.report.findings.length,
+      modules: snapshot?.report.modules.length,
+      application: app ? path.basename(app.root) : t("None"),
+      applicationPath: app?.root,
+      coreVersion: app?.version,
+      durationMs: snapshot?.durationMs,
+      checkedAt: snapshot
+        ? new Date(snapshot.finishedAt).toLocaleString()
+        : undefined,
+      canRun: !!app && vscode.workspace.isTrusted,
+      canInspect: !!snapshot?.report.modules.length,
+      busy:
+        phase === "running" ||
+        phase === "queued" ||
+        this.auxiliary.size > 0 ||
+        (!!this.graphAbort && !this.graphAbort.signal.aborted),
+      explanationState: this.originalState,
+      detail: this.coordinator.error ?? (!app ? this.notice : undefined),
+    };
   }
   locationItems(): Item[] {
     const s = this.coordinator.snapshots.current;

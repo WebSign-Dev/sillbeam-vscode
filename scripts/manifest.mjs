@@ -132,6 +132,7 @@ p.contributes = {
     sillbeam: Object.entries(views).map(([id]) => ({
       id: `sillbeam.${id}`,
       name: `%view.${id}%`,
+      ...(id === "architecture" ? { type: "webview" } : {}),
     })),
   },
   menus: {
@@ -206,6 +207,10 @@ p.contributes.menus["view/title"].push(
     when: "view == sillbeam.graph",
     group: "navigation",
   },
+);
+// Architecture owns its action hierarchy inside the webview; sibling toolbars stay native.
+p.contributes.menus["view/title"] = p.contributes.menus["view/title"].filter(
+  (item) => item.when !== "view == sillbeam.architecture",
 );
 p.license = "MIT";
 fs.writeFileSync("package.json", JSON.stringify(p, null, 2) + "\n");
