@@ -16,10 +16,15 @@ export interface ArchitectureViewState {
   canInspect: boolean;
   busy: boolean;
   explanationState: string;
+  explanationPhase: "idle" | "loading" | "ready" | "error" | "cancelled";
+  explanationText?: string;
+  explanationError?: string;
+  canRetryExplanation: boolean;
   detail?: string;
 }
 
 const commands = new Set([
+  "sillbeam.showDiagnostics",
   "sillbeam.runCheck",
   "sillbeam.cancel",
   "sillbeam.selectApplication",
@@ -63,6 +68,11 @@ export class ArchitectureViewProvider
         const state = this.readState();
         if (command === "sillbeam.runCheck" && !state.canRun) return;
         if (command === "sillbeam.cancel" && !state.busy) return;
+        if (
+          command === "sillbeam.showDiagnostics" &&
+          !state.canRetryExplanation
+        )
+          return;
         if (command.startsWith("sillbeam.inspectModule") && !state.canInspect)
           return;
         void vscode.commands
@@ -121,6 +131,7 @@ h1{margin:0;font-size:18px;font-weight:600;line-height:1.35;letter-spacing:-.2px
 .metrics{display:flex;flex-wrap:wrap;align-items:baseline;gap:5px;margin:14px 0 10px}.metric strong{font-size:19px;font-weight:600;font-variant-numeric:tabular-nums}.metric span{color:var(--vscode-descriptionForeground);font-size:12px}.separator{color:var(--vscode-descriptionForeground);margin:0 3px}.context{color:var(--vscode-descriptionForeground);font-size:12px;margin-bottom:16px}.application{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.metadata{margin-top:2px;font-variant-numeric:tabular-nums}
 .controls{display:flex;flex-wrap:wrap;gap:8px}button{font:inherit;border:1px solid transparent;border-radius:2px;line-height:1.4;padding:6px 10px;cursor:pointer;min-width:0}button:focus-visible,summary:focus-visible{outline:1px solid var(--vscode-focusBorder);outline-offset:2px}button:disabled{cursor:default;opacity:.5}.primary{flex:1 1 130px;background:var(--vscode-button-background);color:var(--vscode-button-foreground);font-weight:600}.primary:hover:enabled{background:var(--vscode-button-hoverBackground)}.cancel{background:var(--vscode-button-secondaryBackground);color:var(--vscode-button-secondaryForeground)}.cancel:hover{background:var(--vscode-button-secondaryHoverBackground)}
 .secondary{margin-top:10px;color:var(--vscode-descriptionForeground);font-size:12px}summary{cursor:pointer;width:fit-content;padding:3px 0}summary:hover{color:var(--vscode-foreground)}.secondary-actions{display:flex;flex-direction:column;align-items:stretch;gap:2px;padding-top:5px}.secondary-actions button{text-align:left;background:transparent;color:var(--vscode-foreground);padding:5px 8px}.secondary-actions button:hover:enabled{background:var(--vscode-toolbar-hoverBackground)}.detail{margin-top:8px;font-size:12px}.detail p{color:var(--vscode-descriptionForeground);white-space:pre-wrap;margin:6px 0}
+body{overflow-y:auto;scrollbar-color:var(--vscode-scrollbarSlider-background) transparent}.core-output{white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal;font:inherit;line-height:1.65;tab-size:2;min-width:0}.core-output:focus-visible{outline:1px solid var(--vscode-focusBorder);outline-offset:3px}.result-error{white-space:pre-wrap;color:var(--vscode-errorForeground);font-size:12px;margin:0 0 10px}.retry{margin:0 0 10px}
 .results{border-top:1px solid var(--vscode-panel-border,var(--vscode-widget-border));margin-top:18px;padding-top:14px}h2{font-size:13px;font-weight:600;margin:0 0 9px}.result-state{color:var(--vscode-descriptionForeground);font-size:12px;margin:0;padding:2px 0 12px}.saved{font-size:11px;color:var(--vscode-descriptionForeground);margin:8px 0 0}
 @keyframes spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.assessment[data-tone=running] .status-symbol{animation:none}}@media(max-width:230px){body{padding:12px 10px}h1{font-size:16px}.metrics{gap:4px}.metric strong{font-size:17px}}
 </style></head><body>
@@ -131,7 +142,7 @@ h1{margin:0;font-size:18px;font-weight:600;line-height:1.35;letter-spacing:-.2px
 <div class="controls"><button id="run" class="primary" data-command="sillbeam.runCheck" disabled>${label("Run Check")}</button><button id="cancel" class="cancel" data-command="sillbeam.cancel" hidden>${label("Cancel")}</button></div>
 <details class="secondary"><summary>${label("More actions")}</summary><div class="secondary-actions"><button data-command="sillbeam.selectApplication">${label("Select application")}</button><button id="inspect" data-command="sillbeam.inspectModule" disabled>${label("Inspect module")}</button><button id="inspect-verbose" data-command="sillbeam.inspectModuleVerbose" disabled>${label("Inspect module (verbose)")}</button><button data-command="sillbeam.settings">${label("Settings")}</button><button data-command="sillbeam.reload">${label("Reload")}</button></div></details>
 <details id="detail" class="detail" hidden><summary>${label("Details")}</summary><p id="detail-text"></p></details>
-<section class="results" aria-labelledby="core-results-title"><h2 id="core-results-title">${label("Core explanations")}</h2><div id="core-results"><p id="result-state" class="result-state" role="status">${label("Not loaded")}</p></div></section>
+<section class="results" aria-labelledby="core-results-title"><h2 id="core-results-title">${label("Core explanations")}</h2><div id="core-results"><p id="result-state" class="result-state" role="status">${label("Not loaded")}</p><p id="explanation-error" class="result-error" role="alert" hidden></p><button id="retry" class="cancel retry" data-command="sillbeam.showDiagnostics" hidden>${label("Retry Core explanations")}</button><div id="explanation-text" class="core-output" tabindex="0" aria-label="${label("Core explanations")}" hidden></div></div></section>
 <p class="saved">${label("Saved files only")}</p>
 </main><script nonce="${nonce}">
 const vscode=acquireVsCodeApi();const el=id=>document.getElementById(id);
@@ -140,7 +151,7 @@ window.addEventListener('message',event=>{if(event.data?.type!=='state')return;c
 el('assessment').dataset.tone=s.tone;el('status').textContent=s.status;el('status-symbol').textContent=({valid:'✓',violations:'!',incomplete:'!',error:'!',running:'',neutral:'·'})[s.tone]??'·';
 el('findings').textContent=s.findings===undefined?'—':new Intl.NumberFormat().format(s.findings);el('modules').textContent=s.modules===undefined?'—':new Intl.NumberFormat().format(s.modules);
 el('application').textContent=s.application;el('application').title=s.applicationPath??s.application;el('metadata').textContent=[s.coreVersion?'Core '+s.coreVersion:'',s.durationMs===undefined?'':s.durationMs+' ms'].filter(Boolean).join(' · ');el('metadata').title=s.checkedAt??'';
-el('run').disabled=!s.canRun;el('cancel').hidden=!s.busy;el('inspect').disabled=!s.canInspect;el('inspect-verbose').disabled=!s.canInspect;el('result-state').textContent=s.explanationState;el('detail').hidden=!s.detail;el('detail-text').textContent=s.detail??'';
+el('run').disabled=!s.canRun;el('cancel').hidden=!s.busy;el('inspect').disabled=!s.canInspect;el('inspect-verbose').disabled=!s.canInspect;el('result-state').textContent=s.explanationState;el('result-state').hidden=s.explanationPhase==='ready';el('retry').hidden=!s.canRetryExplanation;el('explanation-error').hidden=!s.explanationError;el('explanation-error').textContent=s.explanationError??'';el('explanation-text').hidden=s.explanationText===undefined;if(el('explanation-text').textContent!==(s.explanationText??''))el('explanation-text').textContent=s.explanationText??'';el('detail').hidden=!s.detail;el('detail-text').textContent=s.detail??'';
 });vscode.postMessage({type:'ready'});
 </script></body></html>`;
 }

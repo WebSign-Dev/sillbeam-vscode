@@ -8,7 +8,6 @@ export interface Settings {
   phpExecutable: string;
   timeoutMs: number;
   applicationRoot: string;
-  autoRefreshDiagnostics: boolean;
 }
 export function settings(root?: vscode.Uri): Settings {
   const c = vscode.workspace.getConfiguration("sillbeam", root);
@@ -21,6 +20,5 @@ export function settings(root?: vscode.Uri): Settings {
     phpExecutable: c.get("phpExecutable", "php"),
     timeoutMs: Math.max(1000, Math.min(600000, c.get("timeoutMs", 60000))),
     applicationRoot: c.get("applicationRoot", ""),
-    autoRefreshDiagnostics: c.get("autoRefreshDiagnostics", true),
   };
 }

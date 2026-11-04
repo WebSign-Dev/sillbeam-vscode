@@ -60,7 +60,21 @@ export class SillbeamController implements vscode.Disposable {
   private graphAbort?: AbortController;
   private readonly graphWork = new Set<Promise<void>>();
   notice = t("Select a Sillbeam application");
-  originalState = t("Not loaded");
+  private originalPhase: "idle" | "loading" | "ready" | "error" | "cancelled" =
+    "idle";
+  private originalError?: string;
+  private originalEpoch = 0;
+  get originalState(): string {
+    return t(
+      {
+        idle: "Not loaded",
+        loading: "Loading",
+        ready: "Loaded",
+        error: "Execution error",
+        cancelled: "Cancelled",
+      }[this.originalPhase],
+    );
+  }
   graphState = t("Not loaded");
   private readonly disposables: vscode.Disposable[] = [];
   private readonly auxiliary = new Set<AbortController>();
@@ -70,7 +84,6 @@ export class SillbeamController implements vscode.Disposable {
   private originalAbort?: AbortController;
   private graph?: { file: string; svg: string; root: string };
   private panel?: vscode.WebviewPanel;
-  private explanationsWanted = false;
   private rendered?: Snapshot;
   private liveTimer?: NodeJS.Timeout;
   private rescanTimer?: NodeJS.Timeout;
@@ -396,7 +409,9 @@ export class SillbeamController implements vscode.Disposable {
     this.originalAbort?.abort();
     this.original = undefined;
     this.text.clear();
-    this.originalState = t("Not loaded");
+    this.originalEpoch++;
+    this.originalPhase = "idle";
+    this.originalError = undefined;
     this.clearGraph();
   }
   private changed(): void {
@@ -408,11 +423,9 @@ export class SillbeamController implements vscode.Disposable {
       this.invalidateAuxiliary();
     } else if (snapshot !== this.rendered) {
       this.rendered = snapshot;
-      if (this.explanationsWanted && this.config().autoRefreshDiagnostics)
-        void this.showDiagnostics(false).catch((e) => {
-          this.originalState = String(e);
-          this.refresh();
-        });
+      // Publish JSON immediately; original Core text follows independently in this view.
+      this.refresh();
+      void this.showDiagnostics(false).catch(() => undefined);
       void this.diagnostics
         .update(
           snapshot,
@@ -515,6 +528,16 @@ export class SillbeamController implements vscode.Disposable {
         this.auxiliary.size > 0 ||
         (!!this.graphAbort && !this.graphAbort.signal.aborted),
       explanationState: this.originalState,
+      explanationPhase: this.originalPhase,
+      explanationText:
+        snapshot && this.original?.snapshot === snapshot
+          ? this.original.text
+          : undefined,
+      explanationError:
+        this.originalPhase === "error" ? this.originalError : undefined,
+      canRetryExplanation:
+        !!snapshot &&
+        (this.originalPhase === "error" || this.originalPhase === "cancelled"),
       detail: this.coordinator.error ?? (!app ? this.notice : undefined),
     };
   }
@@ -667,15 +690,31 @@ export class SillbeamController implements vscode.Disposable {
     });
   }
   async showDiagnostics(show = true): Promise<void> {
-    this.explanationsWanted = true;
     const app = this.ensureApplication();
     const snapshot = this.coordinator.snapshots.current;
     if (!app || !snapshot)
       throw new Error(t("Run Check before loading explanations."));
+    const epoch = this.originalEpoch;
+    if (show)
+      await vscode.commands.executeCommand("sillbeam.architecture.focus");
+    if (
+      epoch !== this.originalEpoch ||
+      this.coordinator.snapshots.current !== snapshot ||
+      this.disposed
+    )
+      return;
     if (this.originalTask) {
-      await this.originalTask;
-      if (this.coordinator.snapshots.current === snapshot)
-        return this.showDiagnostics(show);
+      try {
+        await this.originalTask;
+      } catch {
+        /* Each prior request owns its own error state. */
+      }
+      if (
+        epoch === this.originalEpoch &&
+        this.coordinator.snapshots.current === snapshot &&
+        !this.disposed
+      )
+        return this.showDiagnostics(false);
       return;
     }
     const controller = new AbortController();
@@ -699,14 +738,14 @@ export class SillbeamController implements vscode.Disposable {
       }
       return true;
     };
-    this.originalState = t("Loading");
+    this.originalPhase = "loading";
+    this.originalError = undefined;
     this.refresh();
     const task = (async () => {
       try {
         if (!(await verify())) return;
         if (this.original?.snapshot === snapshot) {
-          this.originalState = t("Loaded");
-          if (show) await this.text.show("Architecture", this.original.text);
+          this.originalPhase = "ready";
           return;
         }
         const r = await this.client(app).run(
@@ -731,12 +770,12 @@ export class SillbeamController implements vscode.Disposable {
           );
         if (!(await verify())) return;
         this.original = { snapshot, text: r.stdout };
-        this.originalState = t("Loaded");
-        if (show) await this.text.show("Architecture", r.stdout);
-        else this.text.update("Architecture", r.stdout);
+        this.originalPhase = "ready";
       } catch (e) {
         if (current()) {
-          this.originalState = t("Execution error");
+          this.original = undefined;
+          this.originalPhase = "error";
+          this.originalError = e instanceof Error ? e.message : String(e);
           throw e;
         }
         if (
@@ -744,7 +783,7 @@ export class SillbeamController implements vscode.Disposable {
           this.coordinator.snapshots.current === snapshot &&
           controller.signal.aborted
         )
-          this.originalState = t("Cancelled");
+          this.originalPhase = "cancelled";
       } finally {
         this.auxiliary.delete(controller);
         if (this.originalAbort === controller) this.originalAbort = undefined;
@@ -1011,6 +1050,7 @@ export class SillbeamController implements vscode.Disposable {
     if (old) void this.removeGraphDirectory(path.dirname(old.file));
   }
   cancel(): void {
+    this.originalEpoch++;
     if (this.liveTimer) clearTimeout(this.liveTimer);
     this.liveTimer = undefined;
     for (const c of this.auxiliary) c.abort();

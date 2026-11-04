@@ -14,6 +14,10 @@ export async function run(): Promise<void> {
       throw new Error(controller.coordinator.error ?? "No real Core snapshot");
     await new Promise((r) => setTimeout(r, 50));
   }
+  while (controller.architectureState().explanationPhase !== "ready") {
+    if (Date.now() > end) throw new Error("Inline Core output not ready");
+    await new Promise((r) => setTimeout(r, 50));
+  }
   const snapshot = controller.coordinator.snapshots.current!;
   const views = extension.packageJSON.contributes.views.sillbeam as {
     id: string;

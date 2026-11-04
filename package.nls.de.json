@@ -25,6 +25,5 @@
   "setting.debounceMs": "Wartezeit zum Zusammenfassen von Änderungen in Millisekunden (100–10000).",
   "setting.phpExecutable": "Lokaler PHP-8.4+-Interpreter: Pfad oder Name im PATH. Keine Shell-Argumente.",
   "setting.timeoutMs": "Zeitlimit für Core-Prozesse in Millisekunden (1000–600000).",
-  "setting.applicationRoot": "Symfony-Anwendungswurzel, absolut oder relativ zum Workspace-Ordner. Leer aktiviert die begrenzte rekursive Suche.",
-  "setting.autoRefreshDiagnostics": "Zuvor geöffnete vollständige Core-Erklärungen nach jeder abgeschlossenen Prüfung neu laden."
+  "setting.applicationRoot": "Symfony-Anwendungswurzel, absolut oder relativ zum Workspace-Ordner. Leer aktiviert die begrenzte rekursive Suche."
 }

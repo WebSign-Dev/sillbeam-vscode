@@ -41,7 +41,7 @@ export function registerReviewTests(
         return [];
       }
     }
-    async function fresh() {
+    async function fresh(waitForText = true) {
       await pause(300);
       await c().runCheck();
       await until(() => {
@@ -49,6 +49,11 @@ export function registerReviewTests(
           throw new Error("fresh snapshot failed: " + c().coordinator.error);
         return !!c().coordinator.snapshots.current;
       }, "fresh snapshot: " + c().coordinator.phase);
+      if (waitForText)
+        await until(
+          () => c().originalState === "Loaded",
+          "automatic Core text",
+        );
     }
     async function directories() {
       try {
@@ -88,11 +93,6 @@ sys.stdout.buffer.write(r.stdout);sys.stderr.buffer.write(r.stderr);sys.exit(r.r
       await chmod(proxy, 0o700);
       await config().update(
         "automatic",
-        false,
-        vscode.ConfigurationTarget.Workspace,
-      );
-      await config().update(
-        "autoRefreshDiagnostics",
         false,
         vscode.ConfigurationTarget.Workspace,
       );
@@ -216,11 +216,11 @@ sys.stdout.buffer.write(r.stdout);sys.stderr.buffer.write(r.stderr);sys.exit(r.r
       await fresh();
     });
     it("snapshot stores content evidence; matching text and cancellation/retry stay consistent", async () => {
-      await fresh();
-      const snapshot = c().coordinator.snapshots.current!;
-      assert.match(snapshot.sourceFingerprint, /^[a-f0-9]{64}$/);
       await gate("before-text");
       const count = (await calls("text")).length;
+      await fresh(false);
+      const snapshot = c().coordinator.snapshots.current!;
+      assert.match(snapshot.sourceFingerprint, /^[a-f0-9]{64}$/);
       const old = c().showDiagnostics(false);
       await until(
         async () => (await calls("text")).length > count,
@@ -238,10 +238,10 @@ sys.stdout.buffer.write(r.stdout);sys.stderr.buffer.write(r.stderr);sys.exit(r.r
       try {
         await writeFile(file, "REVIEW_PRIVATE_VALUE=original");
         await pause(100);
-        await fresh();
-        const hash = c().coordinator.snapshots.current!.sourceFingerprint;
         await gate("after-text");
         await release("ready-text");
+        await fresh(false);
+        const hash = c().coordinator.snapshots.current!.sourceFingerprint;
         const loading = c().showDiagnostics(false);
         await until(async () => {
           try {
@@ -280,27 +280,33 @@ sys.stdout.buffer.write(r.stdout);sys.stderr.buffer.write(r.stderr);sys.exit(r.r
       }
     });
     it("Core text exit must agree with the JSON snapshot", async () => {
-      await fresh();
       await writeFile(path.join(state, "exit-text"), "1");
-      await assert.rejects(c().showDiagnostics(false), /snapshot|exit/i);
+      await fresh(false);
+      await until(
+        () => c().originalState === "Execution error",
+        "Automatic text exit mismatch",
+      );
       assert.ok(c().coordinator.snapshots.current);
       assert.notEqual(c().originalState, "Loaded");
     });
     it("new architecture snapshot invalidates a pending original text request", async () => {
-      await fresh();
-      const old = c().coordinator.snapshots.current!;
       await gate("before-text");
       const count = (await calls("text")).length;
+      await fresh(false);
+      const old = c().coordinator.snapshots.current!;
       const text = c().showDiagnostics(false);
       await until(
         async () => (await calls("text")).length > count,
         "old text starts",
       );
-      await fresh();
+      await fresh(false);
       await release("before-text");
       await text;
+      await until(
+        () => c().originalState === "Loaded",
+        "Replacement automatic text",
+      );
       assert.notEqual(c().coordinator.snapshots.current, old);
-      assert.notEqual(c().originalState, "Loaded");
     });
     it("env variants invalidate snapshots while irrelevant files do not", async () => {
       for (const name of [

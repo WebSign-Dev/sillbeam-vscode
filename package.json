@@ -200,12 +200,6 @@
           "default": "",
           "description": "%setting.applicationRoot%",
           "scope": "resource"
-        },
-        "sillbeam.autoRefreshDiagnostics": {
-          "type": "boolean",
-          "default": true,
-          "description": "%setting.autoRefreshDiagnostics%",
-          "scope": "resource"
         }
       }
     },

@@ -93,12 +93,6 @@ const properties = {
     "Symfony application root, absolute or relative to the workspace folder. Empty enables bounded recursive discovery.",
     "Symfony-Anwendungswurzel, absolut oder relativ zum Workspace-Ordner. Leer aktiviert die begrenzte rekursive Suche.",
   ],
-  autoRefreshDiagnostics: [
-    "boolean",
-    true,
-    "Reload previously opened full Core explanations after each completed check.",
-    "Zuvor geöffnete vollständige Core-Erklärungen nach jeder abgeschlossenen Prüfung neu laden.",
-  ],
 };
 const configuration = { title: "Sillbeam", properties: {} };
 for (const [name, [type, value, a, b]] of Object.entries(properties)) {

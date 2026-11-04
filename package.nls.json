@@ -25,6 +25,5 @@
   "setting.debounceMs": "Debounce delay in milliseconds (100–10000).",
   "setting.phpExecutable": "Local PHP 8.4+ executable path or executable name on PATH. No shell arguments.",
   "setting.timeoutMs": "Core process timeout in milliseconds (1000–600000).",
-  "setting.applicationRoot": "Symfony application root, absolute or relative to the workspace folder. Empty enables bounded recursive discovery.",
-  "setting.autoRefreshDiagnostics": "Reload previously opened full Core explanations after each completed check."
+  "setting.applicationRoot": "Symfony application root, absolute or relative to the workspace folder. Empty enables bounded recursive discovery."
 }

@@ -129,11 +129,14 @@ export async function run(): Promise<void> {
         );
         await captureHover(root, snapshot.report.findings[0].message);
         await vscode.commands.executeCommand("sillbeam.showDiagnostics");
-        const text = vscode.window.activeTextEditor!.document.getText();
+        const text = controller.architectureState().explanationText!;
         assert.match(text, /undeclared_dependency|Undeclared|declared/i);
-        assert.equal(
-          vscode.window.activeTextEditor!.document.uri.scheme,
-          "sillbeam",
+        assert.equal(controller.architectureState().explanationPhase, "ready");
+        assert.ok(
+          !vscode.workspace.textDocuments.some(
+            (d) =>
+              d.uri.scheme === "sillbeam" && d.uri.path === "/Architecture.txt",
+          ),
         );
         await vscode.commands.executeCommand("sillbeam.showDiagnostics");
         assert.equal(
@@ -453,13 +456,6 @@ export async function run(): Promise<void> {
       );
     });
     it("cancel preserves completed architecture and explicit explanations open during a background load", async () => {
-      await vscode.workspace
-        .getConfiguration("sillbeam")
-        .update(
-          "autoRefreshDiagnostics",
-          false,
-          vscode.ConfigurationTarget.Workspace,
-        );
       await until(
         () => !!controller.coordinator.snapshots.current,
         "fresh snapshot",
@@ -478,7 +474,8 @@ export async function run(): Promise<void> {
         controller.showDiagnostics(false),
         controller.showDiagnostics(true),
       ]);
-      assert.equal(
+      assert.ok(controller.architectureState().explanationText);
+      assert.notEqual(
         vscode.window.activeTextEditor?.document.uri.path,
         "/Architecture.txt",
       );

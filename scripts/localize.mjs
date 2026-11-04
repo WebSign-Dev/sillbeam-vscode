@@ -1,5 +1,6 @@
 import fs from "node:fs";
 const de = {
+  "Retry Core explanations": "Core-Erklärungen erneut laden",
   Architecture: "Architektur",
   Findings: "Findings",
   Modules: "Module",
