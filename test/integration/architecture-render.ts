@@ -54,6 +54,11 @@ export function checkInlineRenderer(state: ArchitectureViewState): void {
     }
     return nodes.get(id)!;
   };
+  element("findings-label").dataset = {
+    singular: "Finding",
+    plural: "Findings",
+  };
+  element("modules-label").dataset = { singular: "Module", plural: "Modules" };
   const retry = element("retry");
   retry.dataset.command = "sillbeam.showDiagnostics";
   let receive: (event: { data: unknown }) => void = () => {
@@ -77,6 +82,10 @@ export function checkInlineRenderer(state: ArchitectureViewState): void {
   );
   receive({ data: { type: "state", state } });
   assert.equal(element("explanation-text").textContent, state.explanationText);
+  assert.equal(
+    element("findings-label").textContent,
+    state.findings === 1 ? "Finding" : "Findings",
+  );
   assert.equal(element("result-state").hidden, true);
   assert.equal(element("retry").hidden, true);
   receive({ data: { type: "state", state } });

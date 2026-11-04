@@ -1,5 +1,9 @@
 import fs from "node:fs";
 const de = {
+  Finding: "Finding",
+  Module: "Modul",
+  "Core explanation could not be loaded (exit {0}, expected {1}). Retry the explanation.":
+    "Core-Erklärung konnte nicht geladen werden (Exit {0}, erwartet {1}). Erklärungen erneut laden.",
   "Retry Core explanations": "Core-Erklärungen erneut laden",
   Architecture: "Architektur",
   Findings: "Findings",

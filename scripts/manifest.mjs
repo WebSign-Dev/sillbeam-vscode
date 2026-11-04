@@ -126,7 +126,7 @@ p.contributes = {
     sillbeam: Object.entries(views).map(([id]) => ({
       id: `sillbeam.${id}`,
       name: `%view.${id}%`,
-      ...(id === "architecture" ? { type: "webview" } : {}),
+      ...(id === "architecture" ? { type: "webview", initialSize: 500 } : {}),
     })),
   },
   menus: {

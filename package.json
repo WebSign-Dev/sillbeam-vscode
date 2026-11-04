@@ -32,13 +32,15 @@
   "scripts": {
     "compile": "tsc -p . && node scripts/bundle.mjs",
     "lint": "eslint src test",
-    "test": "npm run compile && npm run test:unit && npm run test:integration && npm run test:trust",
+    "test": "npm run compile && npm run test:unit && npm run test:integration && npm run test:architecture && npm run test:trust",
     "test:unit": "node scripts/unit.mjs",
     "test:integration": "node dist/test/integration/run.js",
     "vscode:prepublish": "npm run compile",
     "package": "vsce package --no-dependencies",
     "fixture": "node scripts/prepare-fixture.mjs",
-    "test:trust": "node dist/test/integration/run.js --untrusted"
+    "test:trust": "node dist/test/integration/run.js --untrusted",
+    "test:architecture": "node dist/test/integration/run.js --architecture-output",
+    "test:visual": "node dist/test/integration/run.js --architecture-visual"
   },
   "dependencies": {
     "ajv": "^8.17.1",
@@ -217,7 +219,8 @@
         {
           "id": "sillbeam.architecture",
           "name": "%view.architecture%",
-          "type": "webview"
+          "type": "webview",
+          "initialSize": 500
         },
         {
           "id": "sillbeam.locations",

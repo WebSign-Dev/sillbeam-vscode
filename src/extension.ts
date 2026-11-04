@@ -79,6 +79,7 @@ export class SillbeamController implements vscode.Disposable {
   private readonly disposables: vscode.Disposable[] = [];
   private readonly auxiliary = new Set<AbortController>();
   private detection?: AbortController;
+  private environmentWatch?: { root: string; disposables: vscode.Disposable[] };
   private original?: { snapshot: Snapshot; text: string };
   private originalTask?: Promise<void>;
   private originalAbort?: AbortController;
@@ -192,18 +193,7 @@ export class SillbeamController implements vscode.Disposable {
           void this.reload();
         }, 800);
       }
-      if (this.relevant(uri)) {
-        if (
-          changed &&
-          vscode.workspace.textDocuments.some(
-            (d) => d.uri.toString() === uri.toString(),
-          )
-        )
-          return;
-        this.invalidate();
-        if (this.config().automatic)
-          this.coordinator.request(this.config().debounceMs);
-      }
+      this.sourceChanged(uri, changed);
     };
     this.disposables.push(
       watcher,
@@ -371,6 +361,40 @@ export class SillbeamController implements vscode.Disposable {
     return isRelevantFile(app, uri.fsPath);
   }
 
+  private sourceChanged(uri: vscode.Uri, changed = false): void {
+    if (this.disposed || !this.relevant(uri)) return;
+    if (
+      changed &&
+      vscode.workspace.textDocuments.some(
+        (d) => d.uri.toString() === uri.toString(),
+      )
+    )
+      return;
+    this.invalidate();
+    if (this.config().automatic)
+      this.coordinator.request(this.config().debounceMs);
+  }
+  private watchEnvironment(): void {
+    const root = this.coordinator.application?.root;
+    if (root === this.environmentWatch?.root) return;
+    for (const disposable of this.environmentWatch?.disposables ?? [])
+      disposable.dispose();
+    this.environmentWatch = undefined;
+    if (!root) return;
+    // Non-recursive explicit watch: the broad recursive watcher may omit existing dotfile changes.
+    const watcher = vscode.workspace.createFileSystemWatcher(
+      new vscode.RelativePattern(vscode.Uri.file(root), ".env*"),
+    );
+    this.environmentWatch = {
+      root,
+      disposables: [
+        watcher,
+        watcher.onDidChange((uri) => this.sourceChanged(uri, true)),
+        watcher.onDidCreate((uri) => this.sourceChanged(uri)),
+        watcher.onDidDelete((uri) => this.sourceChanged(uri)),
+      ],
+    };
+  }
   private saved(d: vscode.TextDocument): void {
     if (!this.relevant(d.uri)) return;
     this.invalidate();
@@ -416,6 +440,7 @@ export class SillbeamController implements vscode.Disposable {
   }
   private changed(): void {
     if (this.disposed) return;
+    this.watchEnvironment();
     const snapshot = this.coordinator.snapshots.current;
     if (!snapshot) {
       this.rendered = undefined;
@@ -763,7 +788,7 @@ export class SillbeamController implements vscode.Disposable {
         if (r.exitCode !== expected || !r.stdout.trim())
           throw new Error(
             t(
-              "Core text does not match this snapshot (exit {0}, expected {1}). Run Check again.",
+              "Core explanation could not be loaded (exit {0}, expected {1}). Retry the explanation.",
               r.exitCode,
               expected,
             ),
@@ -1067,6 +1092,9 @@ export class SillbeamController implements vscode.Disposable {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    for (const disposable of this.environmentWatch?.disposables ?? [])
+      disposable.dispose();
+    this.environmentWatch = undefined;
     this.detection?.abort();
     if (this.rescanTimer) clearTimeout(this.rescanTimer);
     this.cancel();

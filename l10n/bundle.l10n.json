@@ -1,4 +1,7 @@
 {
+  "Finding": "Finding",
+  "Module": "Module",
+  "Core explanation could not be loaded (exit {0}, expected {1}). Retry the explanation.": "Core explanation could not be loaded (exit {0}, expected {1}). Retry the explanation.",
   "Retry Core explanations": "Retry Core explanations",
   "Architecture": "Architecture",
   "Findings": "Findings",

@@ -23,12 +23,24 @@ export async function run(): Promise<void> {
     controller.coordinator.snapshots.current.report.schema_version,
     1,
   );
+  while (controller.architectureState().explanationPhase !== "ready") {
+    if (
+      controller.architectureState().explanationPhase === "error" ||
+      Date.now() - start > 20000
+    )
+      throw new Error(
+        controller.architectureState().explanationError ??
+          "Installed inline explanation missing",
+      );
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  assert.ok(controller.architectureState().explanationText);
   await vscode.commands.executeCommand("sillbeam.runDoctor");
   assert.ok(controller.doctor);
   await vscode.commands.executeCommand("sillbeam.generateGraph");
   assert.notEqual(controller.graphState, "Not loaded");
   console.log(
-    "PASS: installed VSIX activated, analyzed real Core and ran Doctor / graph.",
+    "PASS: installed VSIX activated, analyzed real Core with inline explanations and ran Doctor / graph.",
   );
   controller.dispose();
 }

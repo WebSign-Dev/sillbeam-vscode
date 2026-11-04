@@ -12,8 +12,12 @@ import {
 import { HoverProvider } from "../../src/diagnostics/HoverProvider";
 import type { SillbeamController } from "../../src/extension";
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
-async function until(fn: () => boolean | Promise<boolean>, label: string) {
-  const end = Date.now() + 15000;
+async function until(
+  fn: () => boolean | Promise<boolean>,
+  label: string,
+  timeout = 15000,
+) {
+  const end = Date.now() + timeout;
   while (!(await fn())) {
     if (Date.now() > end) throw new Error(label);
     await pause(30);
@@ -50,10 +54,13 @@ export function registerReviewTests(
         return !!c().coordinator.snapshots.current;
       }, "fresh snapshot: " + c().coordinator.phase);
       if (waitForText)
-        await until(
-          () => c().originalState === "Loaded",
-          "automatic Core text",
-        );
+        await until(() => {
+          if (c().originalState === "Execution error")
+            throw new Error(
+              c().architectureState().explanationError ?? "Core text error",
+            );
+          return c().originalState === "Loaded";
+        }, "automatic Core text");
     }
     async function directories() {
       try {
@@ -274,9 +281,9 @@ sys.stdout.buffer.write(r.stdout);sys.stderr.buffer.write(r.stderr);sys.exit(r.r
           ),
         );
       } finally {
+        await release("after-text");
         await rm(file, { force: true });
-        await pause(100);
-        await fresh();
+        await pause(300);
       }
     });
     it("Core text exit must agree with the JSON snapshot", async () => {

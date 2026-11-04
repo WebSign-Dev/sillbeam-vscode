@@ -18,13 +18,21 @@ async function main() {
   let executable = process.env.VSCODE_EXECUTABLE_PATH;
   const installed = process.argv.includes("--installed");
   const architecture = process.argv.includes("--architecture");
+  const architectureVisual = process.argv.includes("--architecture-visual");
   const architectureOutput = process.argv.includes("--architecture-output");
   const restricted =
     process.env.SILLBEAM_TEST_UNTRUSTED === "1" ||
     process.argv.includes("--untrusted");
+  const testLocale =
+    process.argv.find((a) => a.startsWith("--locale="))?.slice(9) ??
+    process.env.SILLBEAM_TEST_LOCALE;
   const userData = path.join(
     workspace,
-    restricted ? ".vscode-untrusted" : ".vscode-user",
+    architectureVisual
+      ? ".vscode-visual-" + (testLocale ?? "en")
+      : restricted
+        ? ".vscode-untrusted"
+        : ".vscode-user",
   );
   if (restricted) {
     mkdirSync(path.join(userData, "User"), { recursive: true });
@@ -56,24 +64,29 @@ async function main() {
       : extensionDevelopmentPath,
     extensionTestsPath: path.resolve(
       __dirname,
-      architectureOutput
-        ? "architecture-output.js"
-        : architecture
-          ? "architecture.js"
-          : installed
-            ? "installed.js"
-            : restricted
-              ? "trust.js"
-              : "suite.js",
+      architectureVisual
+        ? "architecture-visual.js"
+        : architectureOutput
+          ? "architecture-output.js"
+          : architecture
+            ? "architecture.js"
+            : installed
+              ? "installed.js"
+              : restricted
+                ? "trust.js"
+                : "suite.js",
     ),
     ...(executable
       ? { vscodeExecutablePath: executable }
       : { version: "1.144.0" }),
+    extensionTestsEnv: { SILLBEAM_TEST_LOCALE: testLocale ?? "en" },
     launchArgs: [
       workspace,
       "--no-sandbox",
       "--disable-gpu",
-      ...(process.env.SILLBEAM_VISUAL_QA === "1" && !restricted
+      "--locale=" + (testLocale ?? "en"),
+      ...((process.env.SILLBEAM_VISUAL_QA === "1" || architectureVisual) &&
+      !restricted
         ? [
             "--remote-debugging-port=9239",
             "--remote-debugging-address=127.0.0.1",
