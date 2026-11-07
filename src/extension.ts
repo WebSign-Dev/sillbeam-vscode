@@ -15,12 +15,9 @@ import {
   inside,
 } from "./core/CoreDetector";
 import { CoreCliClient } from "./core/CoreCliClient";
+import { runArchitectureCheck } from "./core/CoreData";
 import { AnalysisCoordinator } from "./analysis/AnalysisCoordinator";
-import {
-  DoctorReport,
-  parseArchitecture,
-  parseDoctor,
-} from "./analysis/ReportParser";
+import { DoctorReport, parseDoctor } from "./analysis/ReportParser";
 import { Snapshot } from "./analysis/SnapshotStore";
 import { fingerprint } from "./analysis/Fingerprint";
 import { isRelevantFile } from "./analysis/SourceFiles";
@@ -98,24 +95,16 @@ export class SillbeamController implements vscode.Disposable {
         const client = this.client(app);
         await client.verifyPhp(app, signal);
         const before = await fingerprint(app, signal);
-        const r = await client.run(
-          app,
-          ["sillbeam:architecture", "--format=json"],
-          signal,
+        const result = await runArchitectureCheck(
+          app.version,
+          vscode.env.language,
+          (args) => client.run(app, args, signal),
         );
         if (before !== (await fingerprint(app, signal)))
           throw new Error(
             t("Source files changed during the check. Run Check again."),
           );
-        try {
-          return {
-            report: parseArchitecture(r.stdout, r.exitCode),
-            durationMs: r.durationMs,
-            sourceFingerprint: before,
-          };
-        } catch (e) {
-          throw new Error(`${String(e)}\n${r.stderr.slice(0, 2000)}`);
-        }
+        return { ...result, sourceFingerprint: before };
       },
       () => this.changed(),
     );

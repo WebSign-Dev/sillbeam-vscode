@@ -1,0 +1,105 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import example from "../fixture/core-data/live.de.json";
+import capabilities from "../fixture/core-data/capabilities.json";
+import { supportsCore } from "../../src/core/CoreDetector";
+import { parseCoreLive, selectLiveLocale, runArchitectureCheck } from "../../src/core/CoreData";
+import { ProcessResult } from "../../src/core/CoreCliClient";
+
+const result = (exitCode: number, body?: unknown, stderr = ""): ProcessResult => ({
+  stdout: body === undefined ? "" : JSON.stringify(body),
+  stderr,
+  exitCode,
+  durationMs: 7,
+});
+
+test("Live adapts the official example with localized findings and verified locations", () => {
+  const report = parseCoreLive(result(1, example), "de");
+  assert.equal(report.status, "violations");
+  assert.equal(report.modules.length, 2);
+  assert.equal(report.findings[0].message, example.diagnostics.findings[0].translations.de.message);
+  assert.equal(report.findings[0].context.file, example.diagnostics.findings[0].location.path);
+  assert.deepEqual(report.coreData, example);
+});
+
+test("Live distinguishes the architecture verdict from export completeness", () => {
+  const partial = {
+    ...example,
+    export: { status: "partial" },
+    completeness: { ...example.completeness, references: "partial" },
+  };
+  assert.equal(parseCoreLive(result(3, partial), "de").complete, true);
+  assert.throws(() => parseCoreLive(result(1, partial), "de"), /exit/i);
+  const unavailable = { ...partial, analysis: { status: "unavailable", valid: false, complete: false } };
+  assert.equal(parseCoreLive(result(2, unavailable), "de").complete, false);
+  const valid = {
+    ...example,
+    analysis: { status: "valid", valid: true, complete: true },
+    diagnostics: { findings: [], diagnoses: [] },
+    summary: { ...example.summary, finding_count: 0, diagnosis_count: 0 },
+  };
+  assert.equal(parseCoreLive(result(0, valid), "de").valid, true);
+  assert.throws(() => parseCoreLive(result(4, valid, "export failed"), "de"), /exit 4.*export failed/i);
+});
+
+test("Live rejects schema violations in sections outside the legacy projection", () => {
+  assert.throws(() => parseCoreLive(result(1, { ...example, references: {} }), "de"), /schema/i);
+  assert.throws(() => parseCoreLive(result(1, example), "en"), /locale/i);
+  assert.throws(() => parseCoreLive(result(1, { ...example, summary: { ...example.summary, diagnosis_count: 0 } }), "de"), /count/i);
+});
+
+test("capabilities select an advertised locale and require Live v1", () => {
+  assert.equal(selectLiveLocale(result(0, capabilities), "de-DE"), "de");
+  assert.equal(selectLiveLocale(result(0, capabilities), "fr"), "en");
+  const unsupported = {
+    ...capabilities,
+    profiles: { live: { ...capabilities.profiles.live, schema_versions: [2], default_schema_version: 2 } },
+  };
+  assert.throws(() => selectLiveLocale(result(0, unsupported), "de"), /Live.*v1/i);
+});
+
+test("only the designated Core development branch is eligible for the probe", () => {
+  assert.equal(supportsCore("dev-v0.4.x"), true);
+  assert.equal(supportsCore("dev-dev-v0.4.x"), true);
+  for (const version of ["dev-main", "dev-v0.5.x", "0.4.0-beta"])
+    assert.equal(supportsCore(version), false);
+});
+
+test("the development branch uses advertised Live support and never falls back", async () => {
+  const commands: string[][] = [];
+  await assert.rejects(runArchitectureCheck("dev-dev-v0.4.x", "de-DE", async (args) => {
+    commands.push([...args]);
+    return commands.length === 1 ? result(0, capabilities) : result(4, undefined, "API failed");
+  }), /API failed/);
+  assert.deepEqual(commands, [
+    ["sillbeam:api:capabilities", "--format=json"],
+    ["sillbeam:api", "--profile=live", "--locale=de", "--schema-version=1"],
+  ]);
+});
+
+test("0.3 keeps the direct diagnostic path without booting Symfony for a probe", async () => {
+  const legacy = {
+    schema_version: 1,
+    status: "valid",
+    valid: true,
+    complete: true,
+    findings: [],
+    modules: [],
+    projects: [],
+  };
+  const checked = await runArchitectureCheck("v0.3.0", "de", async (args) => {
+    assert.deepEqual(args, ["sillbeam:architecture", "--format=json"]);
+    return result(0, legacy);
+  });
+  assert.deepEqual(checked.report, legacy);
+});
+
+test("API candidates stop on missing or malformed capabilities", async () => {
+  const missing = result(1, undefined, 'Command "sillbeam:api:capabilities" is not defined.');
+  for (const [response, error] of [[missing, /capabilities/i], [result(0, {}), /schema/i]] as const) {
+    await assert.rejects(runArchitectureCheck("0.4.0", "de", async (args) => {
+      assert.deepEqual(args, ["sillbeam:api:capabilities", "--format=json"]);
+      return response;
+    }), error);
+  }
+});

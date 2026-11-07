@@ -1,3 +1,4 @@
+import type { CoreLiveDocument } from "../core/CoreData";
 import Ajv2020 from "ajv/dist/2020";
 import architectureSchema from "../../docs/reference/architecture-report.schema.json";
 import doctorSchema from "../../docs/reference/doctor-report.schema.json";
@@ -23,6 +24,7 @@ export interface ArchitectureReport {
   findings: Finding[];
   modules: Module[];
   projects: Record<string, unknown>[];
+  coreData?: CoreLiveDocument;
 }
 export interface DoctorReport {
   schema_version: 1;

@@ -17,6 +17,8 @@ export function inside(root: string, file: string): boolean {
   );
 }
 export function supportsCore(version: string): boolean {
+  // Composer can prefix the literal Git branch name with its own dev- marker.
+  if (version === "dev-v0.4.x" || version === "dev-dev-v0.4.x") return true;
   const m =
     /^v?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([\w.-]+))?(?:\+[\w.-]+)?$/.exec(
       version,
@@ -53,7 +55,7 @@ export async function detectCore(candidate: string): Promise<Detection> {
     const version = String(pkg.version ?? "");
     if (!supportsCore(version))
       return {
-        reason: `Unsupported Core version ${version}; expected stable 0.3.0 or higher`,
+        reason: `Unsupported Core version ${version}; expected stable 0.3.0 or higher or dev-v0.4.x`,
       };
     const install = await realpath(
       path.resolve(
