@@ -35,6 +35,7 @@ import {
   ArchitectureViewProvider,
   ArchitectureViewState,
 } from "./views/ArchitectureViewProvider";
+import { presentCoreDiagnoses } from "./views/CoreDiagnosisPresentation";
 import { OriginalTextProvider } from "./views/OriginalTextProvider";
 import { graphExit, graphHtml, validateSvg } from "./views/GraphView";
 const t = vscode.l10n.t;
@@ -437,9 +438,9 @@ export class SillbeamController implements vscode.Disposable {
       this.invalidateAuxiliary();
     } else if (snapshot !== this.rendered) {
       this.rendered = snapshot;
-      // Publish JSON immediately; original Core text follows independently in this view.
       this.refresh();
-      void this.showDiagnostics(false).catch(() => undefined);
+      if (!snapshot.report.coreData)
+        void this.showDiagnostics(false).catch(() => undefined);
       void this.diagnostics
         .update(
           snapshot,
@@ -515,6 +516,7 @@ export class SillbeamController implements vscode.Disposable {
         : phase === "error"
           ? "error"
           : "neutral";
+    const coreData = snapshot?.report.coreData;
     const status = snapshot
       ? this.reportStatus(snapshot)
       : phase === "idle"
@@ -541,6 +543,11 @@ export class SillbeamController implements vscode.Disposable {
         phase === "queued" ||
         this.auxiliary.size > 0 ||
         (!!this.graphAbort && !this.graphAbort.signal.aborted),
+      liveDiagnoses: snapshot && coreData ? {
+        generation: snapshot.generation,
+        groups: presentCoreDiagnoses(coreData),
+        incomplete: coreData.completeness.diagnostics !== "complete",
+      } : undefined,
       explanationState: this.originalState,
       explanationPhase: this.originalPhase,
       explanationText:
@@ -698,7 +705,8 @@ export class SillbeamController implements vscode.Disposable {
     const document = await vscode.workspace.openTextDocument(
       vscode.Uri.file(loc.file),
     );
-    if (loc.line >= document.lineCount) return;
+    if (this.coordinator.snapshots.current !== s || loc.line >= document.lineCount)
+      return;
     await vscode.window.showTextDocument(document, {
       selection: document.lineAt(loc.line).range,
     });
@@ -717,6 +725,7 @@ export class SillbeamController implements vscode.Disposable {
       this.disposed
     )
       return;
+    if (snapshot.report.coreData) return;
     if (this.originalTask) {
       try {
         await this.originalTask;

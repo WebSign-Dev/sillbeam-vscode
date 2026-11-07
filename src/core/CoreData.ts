@@ -25,8 +25,27 @@ interface Capabilities {
 }
 interface LiveFinding extends Finding {
   index: number;
+  diagnosis_id: string | null;
   location: { path: string; line: number; column: number | null } | null;
   translations: Record<string, { message: string; hint: string | null }>;
+}
+interface LiveDiagnosis {
+  id: string;
+  rule_codes: string[];
+  finding_indexes: number[];
+  modules: string[];
+  details: {
+    finding_index: number;
+    caution: boolean;
+    translations: Record<string, { problem: string; impact: string }>;
+  }[];
+  translations: Record<string, {
+    title: string;
+    problem: string;
+    impact: string;
+    caution: string | null;
+  }>;
+  resolutions: { translations: Record<string, { steps: string[] }> }[];
 }
 export interface CoreLiveDocument {
   schema_version: 1;
@@ -39,7 +58,7 @@ export interface CoreLiveDocument {
     number
   >;
   architecture: Pick<ArchitectureReport, "modules" | "projects">;
-  diagnostics: { findings: LiveFinding[]; diagnoses: Record<string, unknown>[] };
+  diagnostics: { findings: LiveFinding[]; diagnoses: LiveDiagnosis[] };
   references: { module: Record<string, unknown>[]; application: Record<string, unknown>[] };
   i18n: {
     available_locales: string[];
@@ -90,6 +109,11 @@ export function selectLiveLocale(result: ProcessResult, language: string): strin
     default_locale;
 }
 
+/** Live normally resolves fallbacks inside Core. Also accept English when supplied. */
+export function coreTranslation<T>(translations: Record<string, T>, locale: string): T | undefined {
+  return Object.hasOwn(translations, locale) ? translations[locale] : translations.en;
+}
+
 export function parseCoreLive(result: ProcessResult, locale: string): ArchitectureReport {
   if (![0, 1, 2, 3].includes(result.exitCode))
     throw new Error(`Core Live failed (exit ${result.exitCode})${stderrDetail(result)}`);
@@ -128,7 +152,7 @@ export function parseCoreLive(result: ProcessResult, locale: string): Architectu
       context.file = finding.location.path;
       context.line = finding.location.line;
     }
-    const translation = Object.hasOwn(finding.translations, locale) ? finding.translations[locale] : undefined;
+    const translation = coreTranslation(finding.translations, locale);
     if (translation?.hint) context.suggestion = translation.hint;
     return {
       rule: finding.rule,
