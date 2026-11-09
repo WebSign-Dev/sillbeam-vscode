@@ -40,6 +40,7 @@
     "fixture": "node scripts/prepare-fixture.mjs",
     "test:trust": "node dist/test/integration/run.js --untrusted",
     "test:architecture": "node dist/test/integration/run.js --architecture-output",
+    "test:live": "node dist/test/integration/run.js --live",
     "test:visual": "node dist/test/integration/run.js --architecture-visual"
   },
   "dependencies": {

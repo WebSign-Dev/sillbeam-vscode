@@ -1,16 +1,24 @@
 import path from "node:path";
-import { existsSync, mkdirSync, writeFileSync, chmodSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync, chmodSync, realpathSync } from "node:fs";
 import { runTests, downloadAndUnzipVSCode } from "@vscode/test-electron";
 async function main() {
   const extensionDevelopmentPath = path.resolve(__dirname, "../../..");
-  const workspace = path.join(extensionDevelopmentPath, ".test-workspace");
-  if (!existsSync(path.join(workspace, "backend/vendor/autoload.php")))
-    throw new Error("Run npm run fixture before integration tests.");
+  const fixtures = path.join(extensionDevelopmentPath, ".test-workspace");
+  const live = process.argv.includes("--live");
+  const liveWorkspace = process.env.SILLBEAM_LIVE_WORKSPACE;
+  if (live && !liveWorkspace)
+    throw new Error("Set SILLBEAM_LIVE_WORKSPACE to a disposable Core v0.4.x test application.");
+  const workspace = live && liveWorkspace ? realpathSync(liveWorkspace) : fixtures;
+  if (live && !workspace.startsWith(realpathSync(fixtures) + path.sep))
+    throw new Error("Place the disposable Live application inside .test-workspace.");
+  if (!existsSync(path.join(workspace, live ? "vendor/autoload.php" : "backend/vendor/autoload.php")))
+    throw new Error(live ? "Install Composer dependencies in the Live fixture." : "Run npm run fixture before integration tests.");
   mkdirSync(path.join(workspace, ".vscode"), { recursive: true });
   writeFileSync(
     path.join(workspace, ".vscode/settings.json"),
     JSON.stringify({
-      "sillbeam.applicationRoot": "backend",
+      "sillbeam.applicationRoot": live ? "." : "backend",
+      ...(live ? { "git.openRepositoryInParentFolders": "never", "workbench.startupEditor": "none" } : {}),
       "sillbeam.debounceMs": 150,
       "sillbeam.automatic": true,
     }),
@@ -27,12 +35,14 @@ async function main() {
     process.argv.find((a) => a.startsWith("--locale="))?.slice(9) ??
     process.env.SILLBEAM_TEST_LOCALE;
   const userData = path.join(
-    workspace,
-    architectureVisual
-      ? ".vscode-visual-" + (testLocale ?? "en")
-      : restricted
-        ? ".vscode-untrusted"
-        : ".vscode-user",
+    fixtures,
+    live
+      ? ".vscode-live-" + (testLocale ?? "en")
+      : architectureVisual
+        ? ".vscode-visual-" + (testLocale ?? "en")
+        : restricted
+          ? ".vscode-untrusted"
+          : ".vscode-user",
   );
   if (restricted) {
     mkdirSync(path.join(userData, "User"), { recursive: true });
@@ -64,17 +74,19 @@ async function main() {
       : extensionDevelopmentPath,
     extensionTestsPath: path.resolve(
       __dirname,
-      architectureVisual
-        ? "architecture-visual.js"
-        : architectureOutput
-          ? "architecture-output.js"
-          : architecture
-            ? "architecture.js"
-            : installed
-              ? "installed.js"
-              : restricted
-                ? "trust.js"
-                : "suite.js",
+      live
+        ? "core-live.js"
+        : architectureVisual
+          ? "architecture-visual.js"
+          : architectureOutput
+            ? "architecture-output.js"
+            : architecture
+              ? "architecture.js"
+              : installed
+                ? "installed.js"
+                : restricted
+                  ? "trust.js"
+                  : "suite.js",
     ),
     ...(executable
       ? { vscodeExecutablePath: executable }
@@ -85,7 +97,7 @@ async function main() {
       "--no-sandbox",
       "--disable-gpu",
       "--locale=" + (testLocale ?? "en"),
-      ...((process.env.SILLBEAM_VISUAL_QA === "1" || architectureVisual) &&
+      ...((process.env.SILLBEAM_VISUAL_QA === "1" || architectureVisual || live) &&
       !restricted
         ? [
             "--remote-debugging-port=9239",
@@ -97,7 +109,7 @@ async function main() {
       "--skip-release-notes",
       "--user-data-dir=" + userData,
       "--extensions-dir=" +
-        path.join(workspace, installed ? ".install-extensions" : ".extensions"),
+        path.join(fixtures, installed ? ".install-extensions" : ".extensions"),
     ],
   });
 }

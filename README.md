@@ -63,6 +63,8 @@ npm run package
 
 `npm run test:visual` additionally exercises the actual Architecture webview through the local Electron debugger (port 9239), saving screenshots and layout metrics under ignored `artifacts/architecture-final/en`. Run after compiling; requires the real fixtures and a graphical display. For German, use `SILLBEAM_TEST_LOCALE=de npm run test:visual` with a German language pack installed in the isolated `.test-workspace/.extensions` profile. Do not run fixture-mutating suites concurrently. See [final Architecture QA](docs/architecture-final-qa.md).
 
+For the Live v1 Extension Host test, set `SILLBEAM_LIVE_WORKSPACE` to a disposable Symfony application under `.test-workspace/` with Core `dev-v0.4.x` installed through Composer. Use the existing A/B fixture structure. Make A's `Consumer.php` reference `App\Module\B\Target`, declare B's dependency on A and configure an unknown module override. This yields a Core option with a caution and a technical procedure with a configuration address. Run `npm run test:live` after compiling, optionally with `SILLBEAM_TEST_LOCALE=de` and the German language pack. The test updates workspace settings, temporarily edits the consumer file and captures screenshots in `artifacts/final-v0.1.0/`.
+
 For manual debugging, open this repository in VS Code and press F5. Build before launching. The test suite mutates only its disposable fixtures. See [review-fix evidence and screenshots](docs/review-fixes.md), [verification and acceptance evidence](docs/verification.md) and the [German completion report](docs/abschlussbericht.md).
 
 ## Compatibility and current limits

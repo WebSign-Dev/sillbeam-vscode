@@ -80,13 +80,13 @@ VS Code 1.144.0+ → Erweiterungen → Drei-Punkte-Menü → **Aus VSIX installi
 - Ein aktives Symfony-Projekt zur selben Zeit. Rekursive Erkennung ist absichtlich begrenzt; tiefere Anwendungen benötigen eine explizite Wurzel. Symlink-Quellverzeichnisse werden nicht für Fingerprints verfolgt. Dateien außerhalb der kanonischen Anwendung werden nicht navigiert; manche externen Composer-Quellpakete besitzen daher keine Editor-Markierung.
 - Der optionale Live-Modus mit Autosave wurde implementiert, aber nicht als eigener realer Host-Ablauf getestet. Multi-Root-Erkennung wurde mit mehreren echten Suchwurzeln geprüft; Hinzufügen/Entfernen von Workspace-Folders während einer Sitzung wurde nicht separat automatisiert. Vollständige manuelle Sichtprüfung aller Themes, Fenstergrößen, Screenreader-Interaktionen, Modul-Quick-Picks und Install-from-VSIX-GUI erfolgte nicht. Reale API-Integration und CLI-Installation sind nachgewiesen; daraus wird keine vollständige visuelle Abnahme abgeleitet.
 - Kein Live-Parsing ungespeicherter Texte, kein Remote-PHP, keine Quick Fixes, keine Core-Installation, keine Cloud-/Hub-Anbindung, keine Telemetrie, keine Marketplace-Veröffentlichung.
-- Core-Texte und technische Parser-/Prozessdetails bleiben Original bzw. technisch englisch. Plugin-Bedienelemente und Einstellungen sind Deutsch/Englisch lokalisiert.
+- Die Legacy-Ausgabe von Core v0.3.0 bleibt im Original. Plugin-Bedienelemente und Einstellungen sind Deutsch/Englisch lokalisiert.
 - Bekannte kleine Review-Folgepunkte: konkurrierende manuelle Graph-Anfragen können in Fertigstellungsreihenfolge erscheinen; beim Verwerfen unmittelbar nach erfolgreichem Export kann ein Cache-Unterordner übrigbleiben; nach einem Doctor-Ausführungsfehler bleibt das vorherige Ergebnis sichtbar; die reine Rekursionstiefengrenze zeigt noch keinen eigenen Hinweis. Keine dieser Grenzen wird als getestet behoben bezeichnet.
 - Laufzeitabhängigkeiten ohne Audit-Befund; npm meldet weiterhin bekannte Upstream-Advisories in Entwicklungswerkzeugen. Keine erzwungenen inkompatiblen Downgrades oder ungeprüften Overrides vorgenommen.
 
-## 9. Vorbereitung auf Core v0.4.0
+## 9. Ergänzung zur Live-Integration mit Core v0.4.0
 
-Der aktuelle `ReportParser` und die getrennte Originaltextquelle bilden die Adaptergrenze. Eine künftige offiziell dokumentierte Diagnostic-API kann dort integriert werden; native Views/Commands müssen fachliche Gruppen nicht selbst erzeugen. Noch offen: tatsächliches Schema, Capabilities/Versionsaushandlung, Gruppen-zu-Finding-Indizes, Diagnosekarten und Tests mit realem Core v0.4.0. `--format=diagnostics-json` wird derzeit niemals aufgerufen.
+Core v0.4.0 verwendet Capabilities und das Live-v1-Schema. Die Architekturansicht zeigt pro Diagnose zuerst den ersten von Core gelieferten Lösungsweg mit Schritten. Findings und verifizierte Fundstellen bleiben unter den Hintergründen zugänglich. `sillbeam.language` wählt die Core-Sprache mit `auto`, `de` oder `en`. Die Oberfläche folgt weiter VS Code. Core v0.3.0 bleibt auf dem ursprünglichen CLI-Pfad. Einrichtung und Host-Test sind im [README](../README.md) beschrieben.
 
 ## 10. Vor Marketplace-Veröffentlichung
 
