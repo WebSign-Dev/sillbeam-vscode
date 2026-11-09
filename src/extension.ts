@@ -24,7 +24,7 @@ import { isRelevantFile } from "./analysis/SourceFiles";
 import { configurationChange, diagnosisLocale, settings } from "./configuration/Settings";
 import { DiagnosticProvider } from "./diagnostics/DiagnosticProvider";
 import { HoverProvider } from "./diagnostics/HoverProvider";
-import { resolveLocation } from "./diagnostics/LocationResolver";
+import { resolveApplicationFile, resolveLocation } from "./diagnostics/LocationResolver";
 import {
   Item,
   action,
@@ -84,6 +84,7 @@ export class SillbeamController implements vscode.Disposable {
   private graph?: { file: string; svg: string; root: string };
   private panel?: vscode.WebviewPanel;
   private rendered?: Snapshot;
+  private diagnosisFiles: string[] = [];
   private liveTimer?: NodeJS.Timeout;
   private rescanTimer?: NodeJS.Timeout;
   private disposed = false;
@@ -113,8 +114,9 @@ export class SillbeamController implements vscode.Disposable {
     this.status.command = "sillbeam.runCheck";
     this.status.show();
     this.registerCommands();
-    this.architectureView = new ArchitectureViewProvider(() =>
-      this.architectureState(),
+    this.architectureView = new ArchitectureViewProvider(
+      () => this.architectureState(),
+      (generation, file) => this.openDiagnosisFile(generation, file),
     );
     this.disposables.push(
       this.architectureView,
@@ -441,12 +443,15 @@ export class SillbeamController implements vscode.Disposable {
     const snapshot = this.coordinator.snapshots.current;
     if (!snapshot) {
       this.rendered = undefined;
+      this.diagnosisFiles = [];
       this.diagnostics.clear();
       if (!diagnosticsOnly) this.invalidateAuxiliary();
     } else if (snapshot !== this.rendered) {
       this.rendered = snapshot;
       this.refresh();
-      if (!snapshot.report.coreData)
+      if (snapshot.report.coreData)
+        void this.verifyDiagnosisFiles(snapshot, snapshot.report.coreData);
+      else
         void this.showDiagnostics(false).catch(() => undefined);
       void this.diagnostics
         .update(
@@ -553,6 +558,7 @@ export class SillbeamController implements vscode.Disposable {
       liveDiagnoses: snapshot && coreData ? {
         generation: snapshot.generation,
         groups: presentCoreDiagnoses(coreData),
+        openableFiles: this.diagnosisFiles,
         analysis: coreData.analysis,
         export: coreData.export,
         completeness: coreData.completeness,
@@ -691,6 +697,35 @@ export class SillbeamController implements vscode.Disposable {
         t("Generate a graph first."),
       ),
     ];
+  }
+  private async verifyDiagnosisFiles(
+    snapshot: Snapshot,
+    data: NonNullable<Snapshot["report"]["coreData"]>,
+  ): Promise<void> {
+    const candidates = new Set(presentCoreDiagnoses(data).flatMap((group) => group.files));
+    const files: string[] = [];
+    for (const candidate of candidates) {
+      if (this.disposed || this.coordinator.snapshots.current !== snapshot) return;
+      if (await resolveApplicationFile(snapshot.application.root, candidate))
+        files.push(candidate);
+    }
+    if (this.disposed || this.coordinator.snapshots.current !== snapshot) return;
+    this.diagnosisFiles = files;
+    this.architectureView.refresh();
+  }
+  private async openDiagnosisFile(generation: number, candidate: string): Promise<void> {
+    const snapshot = this.coordinator.snapshots.current;
+    if (!snapshot || snapshot.generation !== generation || !this.diagnosisFiles.includes(candidate)) return;
+    const current = () => !this.disposed && this.coordinator.snapshots.current === snapshot;
+    const file = await resolveApplicationFile(snapshot.application.root, candidate);
+    if (!current()) return;
+    if (!file) {
+      this.diagnosisFiles = this.diagnosisFiles.filter((path) => path !== candidate);
+      this.architectureView.refresh();
+      return;
+    }
+    const document = await vscode.workspace.openTextDocument(vscode.Uri.file(file));
+    if (current()) await vscode.window.showTextDocument(document);
   }
   async openLocation(value: unknown): Promise<void> {
     const args = value as { generation?: number; index?: number } | undefined;

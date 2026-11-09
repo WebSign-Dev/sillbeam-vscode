@@ -2,6 +2,9 @@
 
 ## Unreleased — v0.1.0 review fixes
 
+- Present Core v0.4.0 Live v1 diagnoses with one Core resolution, visible cautions and expandable background details.
+- Add independent Core diagnosis language selection and retain the original CLI output for Core v0.3.0.
+
 - Bind original explanations to saved-content snapshot evidence and matching Core exit semantics.
 - Keep the original diagnostic message once in native hover; add only safe supplementary Core context.
 - Share watch/fingerprint rules including Symfony environment variants; never expose their contents.

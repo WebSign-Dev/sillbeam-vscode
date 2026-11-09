@@ -16,11 +16,16 @@ export async function resolveLocation(
     context.line < 1
   )
     return;
+  const file = await resolveApplicationFile(root, context.file);
+  if (file) return { file, line: context.line - 1 };
+}
+
+export async function resolveApplicationFile(root: string, candidate: string): Promise<string | undefined> {
   try {
     const canonicalRoot = await realpath(root);
-    const file = await realpath(path.resolve(root, context.file));
+    const file = await realpath(path.resolve(root, candidate));
     if (!inside(canonicalRoot, file) || !(await stat(file)).isFile()) return;
-    return { file, line: context.line - 1 };
+    return file;
   } catch {
     return;
   }

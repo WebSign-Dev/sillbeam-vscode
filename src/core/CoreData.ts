@@ -52,6 +52,7 @@ interface LiveDiagnosis {
   }[];
   translations: Record<string, {
     title: string;
+    category: string;
     problem: string;
     impact: string;
     caution: string | null;

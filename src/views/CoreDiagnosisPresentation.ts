@@ -6,10 +6,12 @@ type ResolutionPresentation = Omit<LiveResolution, "translations"> & { steps: st
 export interface DiagnosisPresentation {
   id: string;
   basis: LiveDiagnosis["basis"];
+  category?: string;
   severity: LiveDiagnosis["severity"];
   ruleCodes: string[];
   moduleIdentities: string[];
   descriptors: LiveDiagnosis["descriptors"];
+  files: string[];
   locale: string;
   title: string;
   modules: string[];
@@ -70,10 +72,12 @@ export function presentCoreDiagnoses(data: CoreLiveDocument): DiagnosisPresentat
     return {
       id: diagnosis.id,
       basis: diagnosis.basis,
+      category: text?.category,
       severity: diagnosis.severity,
       ruleCodes: diagnosis.rule_codes,
       moduleIdentities: diagnosis.modules,
       descriptors: diagnosis.descriptors,
+      files: [...new Set([...(resolution?.files ?? []), ...Object.values(diagnosis.descriptors)])],
       locale,
       title: text?.title || diagnosis.rule_codes.join(", ") || diagnosis.id,
       modules: diagnosis.modules.map((identity) => {
@@ -81,7 +85,7 @@ export function presentCoreDiagnoses(data: CoreLiveDocument): DiagnosisPresentat
         return id && ids.indexOf(id) === ids.lastIndexOf(id) ? id : identity;
       }),
       problem: text?.problem,
-      impact: text?.impact,
+      impact: text?.impact === text?.caution ? undefined : text?.impact,
       caution: text?.caution,
       resolution,
       findings,

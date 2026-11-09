@@ -107,6 +107,19 @@ test("API candidates stop on missing or malformed capabilities", async () => {
   }
 });
 
+test("a Core impact repeated as a caution is shown once and missing locations stay unlinked", () => {
+  const live = structuredClone(example);
+  const group = live.diagnostics.diagnoses[0];
+  const text = group.translations.de;
+  Object.assign(text, { caution: text.impact });
+  Object.assign(live.diagnostics.findings[0], { location: null });
+  const data = parseCoreLive(result(1, live), "de").coreData!;
+  const [shown] = presentCoreDiagnoses(data);
+  assert.equal(shown.caution, text.impact);
+  assert.equal(shown.impact, undefined);
+  assert.equal(shown.findings[0].location, undefined);
+});
+
 test("presentation keeps Core metadata and selects the first resolution with steps in the exported locale", () => {
   const live = structuredClone(example);
   const diagnosis = live.diagnostics.diagnoses[0];
@@ -136,9 +149,15 @@ test("presentation keeps Core metadata and selects the first resolution with ste
     assert.deepEqual(shown[key], diagnosis[key]);
   assert.deepEqual(shown.ruleCodes, diagnosis.rule_codes);
   assert.equal(shown.locale, "de");
+  assert.equal(shown.category, diagnosis.translations.de.category);
+  assert.deepEqual(shown.files, [
+    ...selected.files,
+    ...Object.values(diagnosis.descriptors),
+  ]);
   data.diagnostics.diagnoses[0].resolutions = [];
   const [withoutSteps] = presentCoreDiagnoses(data);
   assert.equal(withoutSteps.resolution, undefined);
+  assert.deepEqual(withoutSteps.files, Object.values(diagnosis.descriptors));
   assert.deepEqual(withoutSteps.findings, shown.findings);
 });
 

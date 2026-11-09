@@ -14,7 +14,7 @@ import {
 } from "../../src/analysis/ReportParser";
 import { runProcess } from "../../src/core/CoreCliClient";
 import { SnapshotStore } from "../../src/analysis/SnapshotStore";
-import { resolveLocation } from "../../src/diagnostics/LocationResolver";
+import { resolveApplicationFile, resolveLocation } from "../../src/diagnostics/LocationResolver";
 const report = {
   schema_version: 1,
   status: "valid",
@@ -150,7 +150,11 @@ test("locations verify canonical paths, reject escapes and preserve 1-based line
     await resolveLocation(root, { file: "a.php", line: 0 }),
     undefined,
   );
+  assert.equal(await resolveApplicationFile(root, "missing.php"), undefined);
+  assert.equal(await resolveApplicationFile(root, "."), undefined);
+  assert.equal(await resolveApplicationFile(root, "a.php"), (await resolveLocation(root, { file: "a.php", line: 1 }))?.file);
   await symlink("/etc/passwd", path.join(root, "escape.php"));
+  assert.equal(await resolveApplicationFile(root, "escape.php"), undefined);
   assert.equal(
     await resolveLocation(root, { file: "escape.php", line: 1 }),
     undefined,

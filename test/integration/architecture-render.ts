@@ -70,7 +70,11 @@ export function checkInlineRenderer(state: ArchitectureViewState): void {
       acquireVsCodeApi: () => ({
         postMessage: (message: unknown) => messages.push(message),
       }),
-      document: { getElementById: element, querySelectorAll: () => [retry] },
+      document: {
+        documentElement: { lang: "en" },
+        getElementById: element,
+        querySelectorAll: () => [retry],
+      },
       window: {
         addEventListener: (type: string, fn: typeof receive) => {
           if (type === "message") receive = fn;

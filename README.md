@@ -4,15 +4,21 @@ Local architecture diagnostics for Symfony applications with an existing [Sillbe
 
 ## Install and use
 
-1. Use VS Code **1.144.0 or later**, local PHP **8.4+**, and a Symfony application with installed **Core v0.3.0 or later**. The verified contract is Core **v0.3.0**, architecture/Doctor schema **1**; future versions must retain these contracts.
+1. Use VS Code **1.144.0 or later**, local PHP **8.4+**, and a Symfony application with installed **Core v0.3.0** or **Core v0.4.0**. Core v0.4.0 uses the Core Data **Live v1** contract.
 2. Choose **Extensions → … → Install from VSIX…** and select `sillbeam-for-vs-code-0.1.0.vsix`. Reload VS Code if requested.
 3. Open and trust the workspace. Sillbeam searches Composer applications up to eight directory levels and 5,000 directories, including `backend/`, `app/` and monorepos. Multiple applications are selected through Quick Pick; multi-root workspaces are supported. The last chosen application is reused when still present.
 4. Open the **Sillbeam** activity-bar container. Use **Run Check** or save a relevant source/configuration file. Findings appear as line diagnostics and in Problems. The native diagnostic hover shows the original message once; Sillbeam adds the Core relationship, hint and rule without repeating that message; Locations opens the verified file/line.
-5. **Run Check** immediately updates the Architecture summary from JSON, then asynchronously displays the complete original output of `sillbeam:architecture --all --no-ansi -v` in the same view. No extra click or text document is needed. The output is cached for the matching saved-source snapshot; text errors keep the JSON summary and offer **Retry Core explanations**. The existing **Full Core Explanations** command reveals this view instead of opening a file. Doctor runs only on request. Generate or focus a graph and open its SVG image in a script-free webview; keyboard-accessible zoom and scrolling are available. Module inspection selects the full descriptor identity and displays Core's original text, optionally verbose.
+5. **Run Check** updates the Architecture summary and displays the available Core diagnoses. Doctor runs only on request. Generate or focus a graph and open its SVG image in a script-free webview; keyboard-accessible zoom and scrolling are available. Module inspection selects the full descriptor identity and displays Core's original text, optionally verbose.
 
-**Deutsch:** Über **Erweiterungen → … → Aus VSIX installieren…** installieren. In einem vertrauenswürdigen Symfony-Workspace den Sillbeam-Bereich öffnen und **Architektur prüfen** wählen. Die Bedienelemente folgen der VS-Code-Sprache (Deutsch/Englisch); Core-Diagnosen bleiben unverändert auf Englisch.
+**Deutsch:** Über **Erweiterungen → … → Aus VSIX installieren…** installieren. In einem vertrauenswürdigen Symfony-Workspace den Sillbeam-Bereich öffnen und **Architektur prüfen** wählen. Die Bedienelemente folgen der VS-Code-Sprache. Für Core v0.4.0 lässt sich die Diagnosesprache separat über `sillbeam.language` einstellen. Core v0.3.0 zeigt seine ursprüngliche CLI-Ausgabe.
 
 Core checks **saved files only**. Editing invalidates editor diagnostics immediately. Dirty documents never receive diagnostics for their unsaved text. Incomplete analyses remain explicitly incomplete; exit 1 is a normal violation result. Findings without a verified path and line remain visible in Locations, without an invented editor position. Locations outside the canonical active application are not opened.
+
+## Architecture diagnoses
+
+With Core v0.4.0, the extension checks capabilities and requests Live v1 in the selected diagnosis language. Each diagnosis immediately shows the first Core resolution with steps in the returned language, in Core's order and with all steps intact. The labels **Procedure** and **Possible resolution** reflect Core's classification. They describe what Core suggests checking or changing. They carry no repair guarantee. Relevant cautions, file paths and configuration are visible alongside the steps. Problem context, findings and verified locations are available under **Problem and background**. If Core supplies no steps, the view says so. A partial export is flagged separately from the architecture verdict.
+
+With Core v0.3.0, the extension loads the original CLI explanations after the JSON check and caches them for that saved-source snapshot. If the explanation fails to load, the architecture summary remains visible and **Retry Core explanations** retries the text. **Full Core Explanations** reveals the Architecture view.
 
 ## Settings
 
@@ -20,6 +26,7 @@ All settings use the `sillbeam.` prefix and can be configured per workspace fold
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
+| `language` | `auto` | Core v0.4.0 diagnosis language. `auto` follows VS Code, `de` requests German and `en` requests English. Unsupported locales fall back to Core’s advertised default. |
 | `automatic` | `true` | Initial and event-driven checks |
 | `onSave` | `true` | Check relevant saved editor documents |
 | `liveMode` | `false` | Check following a typing pause; reads saved files only |
@@ -29,7 +36,9 @@ All settings use the `sillbeam.` prefix and can be configured per workspace fold
 | `timeoutMs` | `60000` | Per-process timeout, 1,000–600,000 ms |
 | `applicationRoot` | empty | Absolute or folder-relative Symfony root inside a workspace folder; empty enables discovery |
 
-PHP, YAML/YML, XML, JSON/lock files, `bin/console`, and root Symfony `.env`, `.env.local`, `.env.<environment>`, `.env.<environment>.local` and compiled `.env.local.php` are relevant. Watchers and source fingerprints use the same file policy. Environment contents are hashed only; no environment values enter logs or plugin UI. Changes to open documents are handled through editor events; external filesystem events handle closed files. Composer changes also trigger rediscovery. Vendor paths, `.git`, `node_modules`, `var`, `dist` and `build` are excluded from source analysis scheduling. Custom Composer `vendor-dir` and installed-package symlinks are supported; discovery does not follow directory symlinks recursively. For deeper applications set `applicationRoot` explicitly. Content fingerprints are stored in each snapshot and checked before/after both JSON analysis and original-text loading, including cached text reads. Text exits must also agree with the snapshot. Source fingerprints before/after checks guard against changed disk evidence; snapshot collection is bounded at 10,000 directories and 100,000 files and fails explicitly when exceeded.
+The diagnosis language affects Core text only. Buttons, menus and status labels follow the VS Code display language. Changing the diagnosis language refreshes Live results for the current application without running discovery again.
+
+PHP, YAML/YML, XML, JSON/lock files, `bin/console`, and root Symfony `.env`, `.env.local`, `.env.<environment>`, `.env.<environment>.local` and compiled `.env.local.php` are relevant. Watchers and source fingerprints use the same file policy and exclude workspace settings in `.vscode/settings.json`. Environment contents are hashed only; no environment values enter logs or plugin UI. Changes to open documents are handled through editor events; external filesystem events handle closed files. Composer changes also trigger rediscovery. Vendor paths, `.git`, `node_modules`, `var`, `dist` and `build` are excluded from source analysis scheduling. Custom Composer `vendor-dir` and installed-package symlinks are supported; discovery does not follow directory symlinks recursively. For deeper applications set `applicationRoot` explicitly. Content fingerprints are stored in each snapshot and checked before/after both JSON analysis and original-text loading, including cached text reads. Text exits must also agree with the snapshot. Source fingerprints before/after checks guard against changed disk evidence; snapshot collection is bounded at 10,000 directories and 100,000 files and fails explicitly when exceeded.
 
 ## Safety and cancellation
 
@@ -58,12 +67,10 @@ For manual debugging, open this repository in VS Code and press F5. Build before
 
 ## Compatibility and current limits
 
-Linux/PHP 8.5/Symfony 7.4/Core v0.3.0 and VS Code 1.144.0 are the tested combination. Windows/macOS and remote extension hosts have not been runtime-tested. PHP must run in the same filesystem environment as the extension host; remote PHP and virtual workspaces are unsupported. Windows cancellation uses Node's direct child termination; descendant termination is not verified. Symlinked source directories are excluded from fingerprints/discovery; choose their canonical application root instead. Core module IDs are display labels; commands select FQCNs.
-
-Original explanations require a separate Core process and refer to the current saved-source snapshot; there is no structured diagnostic API in v0.3.0. A future adapter can replace that data source after Core officially provides it. No `diagnostics-json` command is invoked or simulated.
+Linux, PHP 8.5, Symfony 7.4 and VS Code 1.144.0 are the tested environment. Windows/macOS and remote extension hosts have not been runtime-tested. PHP must run in the same filesystem environment as the extension host; remote PHP and virtual workspaces are unsupported. Windows cancellation uses Node's direct child termination; descendant termination is not verified. Symlinked source directories are excluded from fingerprints/discovery; choose their canonical application root instead. Core module IDs are display labels; commands select FQCNs.
 
 Graph requests now publish only the latest valid result; each attempt cleans its own directory unless ownership transfers to the active graph. Cancellation also closes an outstanding module picker. Deactivation waits for graph cleanup. Doctor clears an earlier result when a new check starts and exposes loading/error/cancelled states. Remaining initial follow-up: discovery does not currently warn when only its depth limit is reached.
 
 This is a local prototype, not a Marketplace publication. Before public distribution: review publisher/branding, icons, cross-platform process behavior, all known minor follow-ups, dependency advisories in development tooling, accessibility/theme visual QA and the intended support matrix. Runtime dependency audit is clean; build/test tooling still reports upstream advisories. License: MIT, as selected by the project owner.
 
-Architecture explanations always follow completed manual/automatic checks. The former `autoRefreshDiagnostics` opt-in setting has been removed. Module inspection still uses its original read-only text document.
+Module inspection uses its original read-only text document.

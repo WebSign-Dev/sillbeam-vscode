@@ -13,6 +13,8 @@ export function isRelevantFile(app: Application, file: string): boolean {
   if (!inside(app.root, file) || (app.vendor && inside(app.vendor, file)))
     return false;
   const relative = path.relative(app.root, file);
+  // VS Code reports setting changes separately from application source edits.
+  if (relative === path.join(".vscode", "settings.json")) return false;
   if (relative.split(path.sep).some((p) => excludedSourceDirectories.has(p)))
     return false;
   const name = path.basename(file);

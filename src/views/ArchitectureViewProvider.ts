@@ -20,6 +20,7 @@ export interface ArchitectureViewState {
   liveDiagnoses?: Pick<CoreLiveDocument, "analysis" | "export" | "completeness"> & {
     generation: number;
     groups: DiagnosisPresentation[];
+    openableFiles: string[];
   };
   explanationState: string;
   explanationPhase: "idle" | "loading" | "ready" | "error" | "cancelled";
@@ -47,7 +48,10 @@ export class ArchitectureViewProvider
   private listeners: vscode.Disposable[] = [];
   private readonly updated = new vscode.EventEmitter<void>();
   readonly onDidChange = this.updated.event;
-  constructor(private readonly readState: () => ArchitectureViewState) {}
+  constructor(
+    private readonly readState: () => ArchitectureViewState,
+    private readonly openDiagnosisFile: (generation: number, file: string) => Promise<void>,
+  ) {}
 
   resolveWebviewView(view: vscode.WebviewView): void {
     this.release();
@@ -57,14 +61,21 @@ export class ArchitectureViewProvider
     this.listeners = [
       view.webview.onDidReceiveMessage((message: unknown) => {
         if (!message || typeof message !== "object") return;
-        const { type, command, generation, index } = message as {
+        const { type, command, generation, index, file } = message as {
           type?: unknown;
           command?: unknown;
           generation?: unknown;
           index?: unknown;
+          file?: unknown;
         };
         if (type === "ready") {
           this.refresh();
+          return;
+        }
+        if (type === "openDiagnosisFile") {
+          if (typeof generation === "number" && Number.isSafeInteger(generation) &&
+              typeof file === "string")
+            void this.openDiagnosisFile(generation, file).catch(() => undefined);
           return;
         }
         if (type === "openLocation") {
@@ -138,6 +149,16 @@ export function architectureHtml(): string {
         })[c]!,
     );
   const label = (text: string) => escape(vscode.l10n.t(text));
+  const categories = escape(JSON.stringify({
+    finding: vscode.l10n.t("Finding"),
+    declared_cycle: vscode.l10n.t("Declared cycle"),
+    declared_dependency: vscode.l10n.t("Declared dependency"),
+    observed_reference: vscode.l10n.t("Observed reference"),
+    disabled_module: vscode.l10n.t("Disabled module"),
+    duplicate_module_key: vscode.l10n.t("Duplicate module key"),
+    duplicate_project_id: vscode.l10n.t("Duplicate project ID"),
+    host_assignment: vscode.l10n.t("Host assignment"),
+  }));
   return `<!doctype html><html lang="${escape(vscode.env.language)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'; base-uri 'none'; form-action 'none'">
 <style nonce="${nonce}">
@@ -149,14 +170,22 @@ h1{margin:0;font-size:18px;font-weight:600;line-height:1.35;letter-spacing:-.2px
 .secondary{margin-top:10px;color:var(--vscode-descriptionForeground);font-size:12px}summary{cursor:pointer;width:fit-content;padding:3px 0}summary:hover{color:var(--vscode-foreground)}.secondary-actions{display:flex;flex-direction:column;align-items:stretch;gap:2px;padding-top:5px}.secondary-actions button{text-align:left;background:transparent;color:var(--vscode-foreground);padding:5px 8px}.secondary-actions button:hover:enabled{background:var(--vscode-toolbar-hoverBackground)}.detail{margin-top:8px;font-size:12px}.detail p{color:var(--vscode-descriptionForeground);white-space:pre-wrap;margin:6px 0}
 body{overflow-y:auto;scrollbar-color:var(--vscode-scrollbarSlider-background) transparent}.core-output{white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal;font:inherit;line-height:1.65;tab-size:2;min-width:0}.core-output:focus-visible{outline:1px solid var(--vscode-focusBorder);outline-offset:3px}.result-error{white-space:pre-wrap;color:var(--vscode-errorForeground);font-size:12px;margin:0 0 10px}.retry{margin:0 0 10px}
 .results{border-top:1px solid var(--vscode-panel-border,var(--vscode-widget-border));margin-top:18px;padding-top:14px}h2{font-size:13px;font-weight:600;margin:0 0 9px}.result-state{color:var(--vscode-descriptionForeground);font-size:12px;margin:0;padding:2px 0 12px}.saved{font-size:11px;color:var(--vscode-descriptionForeground);margin:8px 0 0}
-.diagnosis{border-top:1px solid var(--vscode-panel-border,var(--vscode-widget-border));padding:6px 0}
-.diagnosis summary{width:100%;padding:5px 0;color:var(--vscode-foreground);font-weight:600}
-.diagnosis summary:hover{background:var(--vscode-toolbar-hoverBackground)}
-.diagnosis-count{font-size:11px;font-weight:400;color:var(--vscode-descriptionForeground);white-space:nowrap;margin-inline-start:6px}
-.diagnosis-body{padding:0 2px 5px 12px}.diagnosis-body p{margin:4px 0 8px}
-.diagnosis-body h3{font-size:12px;margin:10px 0 0;font-weight:600}
-.diagnosis-body ol,.diagnosis-findings{padding-inline-start:18px;margin:4px 0 8px}
-.diagnosis-body li+li{margin-top:4px}.diagnosis-modules{color:var(--vscode-descriptionForeground)}
+.diagnosis{border-top:1px solid var(--vscode-panel-border,var(--vscode-widget-border));padding:11px 0}
+.diagnosis:first-of-type{padding-top:7px;border-top:0}
+.diagnosis h3{margin:0;font-size:14px;font-weight:600;line-height:1.4}
+.diagnosis h4{font-size:12px;margin:9px 0 3px;font-weight:600}
+.diagnosis p{margin:3px 0 6px}
+.diagnosis-meta,.diagnosis-count,.diagnosis-modules{font-size:12px;color:var(--vscode-descriptionForeground)}
+.diagnosis-count{display:block;margin-top:7px}
+.diagnosis ol,.diagnosis-findings{padding-inline-start:18px;margin:3px 0 7px}
+.diagnosis li+li{margin-top:4px}
+.diagnosis-steps{white-space:pre-wrap}
+.diagnosis-paths{list-style:none;padding:0;margin:2px 0 5px;font-size:12px}
+.diagnosis-paths li+li{margin-top:1px}
+.diagnosis-paths code{padding:0;background:transparent;font-family:var(--vscode-editor-font-family);font-size:inherit}
+.diagnosis-details{margin-top:4px;font-size:12px}
+.diagnosis-details summary{color:var(--vscode-descriptionForeground);max-width:100%}
+.diagnosis-details summary:hover{color:var(--vscode-foreground)}
 .diagnosis-caution{border-inline-start:2px solid var(--vscode-editorWarning-foreground);padding-inline-start:7px}
 .location-link{background:transparent;color:var(--vscode-textLink-foreground);font-size:12px;text-align:start;padding:0;max-width:100%;overflow-wrap:anywhere;text-decoration:underline}
 .location-link:hover{color:var(--vscode-textLink-activeForeground)}
@@ -172,9 +201,14 @@ body{overflow-y:auto;scrollbar-color:var(--vscode-scrollbarSlider-background) tr
 <details id="detail" class="detail" hidden><summary>${label("Details")}</summary><p id="detail-text"></p></details>
 <section class="results" aria-labelledby="core-results-title"><h2 id="core-results-title" data-legacy="${label("Core explanations")}" data-live="${label("Core diagnoses")}">${label("Core explanations")}</h2><div id="core-results"><p id="result-state" class="result-state" role="status">${label("Not loaded")}</p><p id="explanation-error" class="result-error" role="alert" hidden></p><button id="retry" class="cancel retry" data-command="sillbeam.showDiagnostics" hidden>${label("Retry Core explanations")}</button><div id="explanation-text" class="core-output" tabindex="0" aria-label="${label("Core explanations")}" hidden></div></div><div id="live-diagnoses" hidden
 data-partial="${label("Partial Core export. Counts reflect available evidence.")}"
+data-export-unavailable="${label("Core export unavailable.")}"
 data-empty="${label("No Core diagnoses")}" data-incomplete="${label("Core diagnostics are incomplete")}"
 data-modules="${label("Affected modules")}" data-problem="${label("Problem")}" data-impact="${label("Impact")}"
-data-caution="${label("Caution")}" data-resolutions="${label("Resolution steps")}"
+data-caution="${label("Caution")}" data-technical="${label("Procedure")}" data-option="${label("Possible resolution")}"
+data-categories="${categories}" data-error="${label("Error")}" data-fatal="${label("Fatal")}"
+data-files="${label("Affected files")}" data-configuration="${label("Configuration")}"
+data-background="${label("Problem and background")}" data-technical-details="${label("Technical details")}"
+data-rules="${label("Rule codes")}" data-diagnosis-id="${label("Diagnosis ID")}"
 data-no-resolution="${label("Core did not provide a concrete resolution.")}"
 data-finding="${label("Finding")}" data-findings="${label("Findings")}"></div></section>
 <p class="saved">${label("Saved files only")}</p>
@@ -190,50 +224,101 @@ function append(parent,tag,text,style){
   return node;
 }
 let diagnosisGeneration;
+let fileRows=[];
+function updateDiagnosisFiles(files){
+  const openable=new Set(files);
+  for(const {file,text,button} of fileRows){
+    button.hidden=!openable.has(file);
+    text.hidden=!button.hidden;
+  }
+}
 function renderDiagnoses(live){
   const region=el('live-diagnoses');
   const title=el('core-results-title');
   title.textContent=live?title.dataset.live:title.dataset.legacy;
   el('core-results').hidden=!!live;
   region.hidden=!live;
-  if(diagnosisGeneration===live?.generation)return;
+  if(diagnosisGeneration===live?.generation){
+    if(live)updateDiagnosisFiles(live.openableFiles);
+    return;
+  }
   diagnosisGeneration=live?.generation;
   region.replaceChildren();
+  fileRows=[];
   if(!live)return;
   const labels=region.dataset;
   if(live.export.status==='partial')append(region,'p',labels.partial,'result-state');
-  if(live.completeness.diagnostics!=='complete')append(region,'p',labels.incomplete,'result-state');
+  if(live.export.status==='unavailable')append(region,'p',labels.exportUnavailable,'result-state');
+  else if(live.completeness.diagnostics!=='complete')append(region,'p',labels.incomplete,'result-state');
   else if(!live.groups.length)append(region,'p',labels.empty,'result-state');
+  const categories=JSON.parse(labels.categories);
   function paragraph(parent,label,text,style){
     if(!text)return;
-    append(parent,'h3',label);
+    append(parent,'h4',label);
     append(parent,'p',text,style);
   }
-  live.groups.forEach((group,position)=>{
-    const details=append(region,'details',undefined,'diagnosis');
-    details.open=position===0;
-    const summary=append(details,'summary',group.title);
-    const count=group.findings.length;
-    append(summary,'span',number.format(count)+' '+(count===1?labels.finding:labels.findings),'diagnosis-count');
-    const body=append(details,'div',undefined,'diagnosis-body');
-    if(group.modules.length)paragraph(body,labels.modules,group.modules.join(', '),'diagnosis-modules');
-    paragraph(body,labels.problem,group.problem);
-    paragraph(body,labels.impact,group.impact);
-    paragraph(body,labels.caution,group.caution,'diagnosis-caution');
-    if(group.resolution){
-      append(body,'h3',labels.resolutions);
-      const list=append(body,'ol');
-      for(const step of group.resolution.steps)append(list,'li',step);
-    }else{
-      append(body,'p',labels.noResolution);
+  function pathText(parent,value){
+    const code=append(parent,'code');
+    const segments=value.split('/');
+    for(const [index,segment] of segments.entries()){
+      if(index)append(code,'wbr');
+      code.append(segment+(index<segments.length-1?'/':''));
     }
+    return code;
+  }
+  function values(parent,label,entries,linkFiles){
+    if(!entries.length)return;
+    append(parent,'h4',label);
+    const list=append(parent,'ul',undefined,'diagnosis-paths');
+    for(const value of new Set(entries)){
+      const row=append(list,'li');
+      if(!linkFiles){
+        append(row,'code',value);
+        continue;
+      }
+      const text=pathText(row,value);
+      const button=append(row,'button',undefined,'location-link');
+      button.type='button';
+      pathText(button,value);
+      button.addEventListener('click',()=>vscode.postMessage({
+        type:'openDiagnosisFile',generation:live.generation,file:value
+      }));
+      fileRows.push({file:value,text,button});
+    }
+  }
+  for(const group of live.groups){
+    const article=append(region,'article',undefined,'diagnosis');
+    append(article,'h3',group.title);
+    append(article,'p',(group.category||categories[group.basis])+' · '+labels[group.severity],'diagnosis-meta');
+    paragraph(article,labels.modules,group.modules.join(', '),'diagnosis-modules');
+    const resolution=group.resolution;
+    if(resolution){
+      append(article,'h4',labels[resolution.kind]);
+      const list=append(article,'ol',undefined,'diagnosis-steps');
+      for(const step of resolution.steps)append(list,'li',step);
+      paragraph(article,labels.caution,group.caution,'diagnosis-caution');
+    }else{
+      append(article,'p',labels.noResolution,'diagnosis-meta');
+    }
+    values(article,labels.files,group.files,true);
+    values(article,labels.configuration,resolution?.configuration??[],false);
+    const count=group.findings.length;
+    append(article,'span',number.format(count)+' '+(count===1?labels.finding:labels.findings),'diagnosis-count');
+
+    const details=append(article,'details',undefined,'diagnosis-details');
+    append(details,'summary',labels.background);
+    paragraph(details,labels.problem,group.problem);
+    paragraph(details,labels.impact,group.impact);
+    if(!resolution)paragraph(details,labels.caution,group.caution,'diagnosis-caution');
     if(count){
-      append(body,'h3',labels.findings);
-      const list=append(body,'ul',undefined,'diagnosis-findings');
+      append(details,'h4',labels.findings);
+      const list=append(details,'ul',undefined,'diagnosis-findings');
       for(const finding of group.findings){
         const item=append(list,'li',finding.message);
         if(finding.detail?.problem)append(item,'p',finding.detail.problem);
         if(finding.detail?.impact)append(item,'p',finding.detail.impact,finding.detail.caution?'diagnosis-caution':undefined);
+        if(finding.hint && ![finding.detail?.problem,finding.detail?.impact,...(resolution?.steps??[])].includes(finding.hint))
+          append(item,'p',finding.hint);
         if(finding.location){
           const row=append(item,'div');
           const link=append(row,'button',finding.location.path+':'+number.format(finding.location.line),'location-link');
@@ -242,7 +327,12 @@ function renderDiagnoses(live){
         }
       }
     }
-  });
+    append(details,'h4',labels.technicalDetails);
+    const metadata=append(details,'ul',undefined,'diagnosis-paths');
+    append(metadata,'li',labels.diagnosisId+' · '+group.id);
+    if(group.ruleCodes.length)append(metadata,'li',labels.rules+' · '+group.ruleCodes.join(', '));
+  }
+  updateDiagnosisFiles(live.openableFiles);
 }
 window.addEventListener('message',event=>{if(event.data?.type!=='state')return;const s=event.data.state;
 renderDiagnoses(s.liveDiagnoses);
