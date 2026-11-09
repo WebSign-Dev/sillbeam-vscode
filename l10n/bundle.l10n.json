@@ -1,4 +1,5 @@
 {
+  "Partial Core export. Counts reflect available evidence.": "Partial Core export. Counts reflect available evidence.",
   "Core diagnoses": "Core diagnoses",
   "No Core diagnoses": "No Core diagnoses",
   "Core diagnostics are incomplete": "Core diagnostics are incomplete",
@@ -7,6 +8,7 @@
   "Impact": "Impact",
   "Caution": "Caution",
   "Resolution steps": "Resolution steps",
+  "Core did not provide a concrete resolution.": "Core did not provide a concrete resolution.",
   "Finding": "Finding",
   "Module": "Module",
   "Core explanation could not be loaded (exit {0}, expected {1}). Retry the explanation.": "Core explanation could not be loaded (exit {0}, expected {1}). Retry the explanation.",

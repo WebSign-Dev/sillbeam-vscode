@@ -18,6 +18,7 @@
   "view.locations": "Fundstellen",
   "view.doctor": "Installation / Doctor",
   "view.graph": "Graph",
+  "setting.language": "Sprache der Core-Diagnosen. Auto übernimmt die Anzeigesprache von VS Code.",
   "setting.automatic": "Automatische Prüfung gespeicherter Dateien aktivieren.",
   "setting.onSave": "Relevante Dateien nach dem Speichern prüfen.",
   "setting.liveMode": "Nach einer Schreibpause prüfen. Core liest nur gespeicherte Dateien.",

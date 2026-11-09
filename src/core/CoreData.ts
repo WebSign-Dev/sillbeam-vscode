@@ -29,11 +29,22 @@ interface LiveFinding extends Finding {
   location: { path: string; line: number; column: number | null } | null;
   translations: Record<string, { message: string; hint: string | null }>;
 }
+export interface LiveResolution {
+  id: string;
+  kind: "technical" | "option";
+  files: string[];
+  configuration: string[];
+  translations: Record<string, { steps: string[] }>;
+}
 interface LiveDiagnosis {
   id: string;
+  basis: "finding" | "declared_cycle" | "declared_dependency" | "observed_reference" |
+    "disabled_module" | "duplicate_module_key" | "duplicate_project_id" | "host_assignment";
+  severity: Finding["severity"];
   rule_codes: string[];
   finding_indexes: number[];
   modules: string[];
+  descriptors: Record<string, string>;
   details: {
     finding_index: number;
     caution: boolean;
@@ -45,7 +56,7 @@ interface LiveDiagnosis {
     impact: string;
     caution: string | null;
   }>;
-  resolutions: { translations: Record<string, { steps: string[] }> }[];
+  resolutions: LiveResolution[];
 }
 export interface CoreLiveDocument {
   schema_version: 1;
@@ -164,13 +175,17 @@ export function parseCoreLive(result: ProcessResult, locale: string): Architectu
   return { schema_version: 1, ...analysis, ...architecture, findings, coreData };
 }
 
+export function usesLiveDiagnostics(version: string): boolean {
+  return !/^v?0\.3\./.test(version);
+}
+
 export async function runArchitectureCheck(
   version: string,
   language: string,
   run: (args: readonly string[]) => Promise<ProcessResult>,
 ): Promise<{ report: ArchitectureReport; durationMs: number }> {
   // An unknown command can boot Symfony on Core 0.3, before its diagnostic bypass.
-  if (/^v?0\.3\./.test(version)) {
+  if (!usesLiveDiagnostics(version)) {
     const legacy = await run(["sillbeam:architecture", "--format=json"]);
     try {
       return { report: parseArchitecture(legacy.stdout, legacy.exitCode), durationMs: legacy.durationMs };

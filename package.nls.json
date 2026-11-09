@@ -18,6 +18,7 @@
   "view.locations": "Locations",
   "view.doctor": "Installation / Doctor",
   "view.graph": "Graph",
+  "setting.language": "Language of Core diagnostics. Auto follows the VS Code display language.",
   "setting.automatic": "Enable automatic checks of saved files.",
   "setting.onSave": "Check relevant files after saving.",
   "setting.liveMode": "Check after a typing pause. Core only reads saved files.",

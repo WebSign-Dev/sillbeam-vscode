@@ -151,6 +151,17 @@
     "configuration": {
       "title": "Sillbeam",
       "properties": {
+        "sillbeam.language": {
+          "type": "string",
+          "default": "auto",
+          "description": "%setting.language%",
+          "scope": "resource",
+          "enum": [
+            "auto",
+            "de",
+            "en"
+          ]
+        },
         "sillbeam.automatic": {
           "type": "boolean",
           "default": true,

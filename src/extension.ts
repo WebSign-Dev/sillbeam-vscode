@@ -15,13 +15,13 @@ import {
   inside,
 } from "./core/CoreDetector";
 import { CoreCliClient } from "./core/CoreCliClient";
-import { runArchitectureCheck } from "./core/CoreData";
+import { runArchitectureCheck, usesLiveDiagnostics } from "./core/CoreData";
 import { AnalysisCoordinator } from "./analysis/AnalysisCoordinator";
 import { DoctorReport, parseDoctor } from "./analysis/ReportParser";
 import { Snapshot } from "./analysis/SnapshotStore";
 import { fingerprint } from "./analysis/Fingerprint";
 import { isRelevantFile } from "./analysis/SourceFiles";
-import { settings } from "./configuration/Settings";
+import { configurationChange, diagnosisLocale, settings } from "./configuration/Settings";
 import { DiagnosticProvider } from "./diagnostics/DiagnosticProvider";
 import { HoverProvider } from "./diagnostics/HoverProvider";
 import { resolveLocation } from "./diagnostics/LocationResolver";
@@ -93,12 +93,13 @@ export class SillbeamController implements vscode.Disposable {
       async (app, signal) => {
         if (!vscode.workspace.isTrusted)
           throw new Error(t("Trust this workspace before running Core."));
+        const language = this.config().language;
         const client = this.client(app);
         await client.verifyPhp(app, signal);
         const before = await fingerprint(app, signal);
         const result = await runArchitectureCheck(
           app.version,
-          vscode.env.language,
+          diagnosisLocale(language, vscode.env.language),
           (args) => client.run(app, args, signal),
         );
         if (before !== (await fingerprint(app, signal)))
@@ -107,7 +108,7 @@ export class SillbeamController implements vscode.Disposable {
           );
         return { ...result, sourceFingerprint: before };
       },
-      () => this.changed(),
+      (diagnosticsOnly) => this.changed(diagnosticsOnly),
     );
     this.status.command = "sillbeam.runCheck";
     this.status.show();
@@ -168,7 +169,13 @@ export class SillbeamController implements vscode.Disposable {
         void this.reload();
       }),
       vscode.workspace.onDidChangeConfiguration((e) => {
-        if (e.affectsConfiguration("sillbeam")) void this.reload();
+        const app = this.coordinator.application;
+        const change = configurationChange(e, app && vscode.Uri.file(app.root));
+        if (change === "reload") {
+          void this.reload();
+        } else if (change === "language" && app && usesLiveDiagnostics(app.version)) {
+          this.coordinator.request(0, "diagnostics");
+        }
       }),
     );
     const watcher = vscode.workspace.createFileSystemWatcher("**/*");
@@ -193,14 +200,14 @@ export class SillbeamController implements vscode.Disposable {
     );
   }
   private config() {
-    return settings(
-      this.coordinator.application
-        ? vscode.Uri.file(this.coordinator.application.root)
-        : undefined,
-    );
+    const app = this.coordinator.application;
+    return this.settingsFor(app && vscode.Uri.file(app.root));
+  }
+  private settingsFor(root?: vscode.Uri) {
+    return settings(vscode.workspace.getConfiguration("sillbeam", root));
   }
   private client(app: Application) {
-    const s = settings(vscode.Uri.file(app.root));
+    const s = this.settingsFor(vscode.Uri.file(app.root));
     return new CoreCliClient(s.phpExecutable, s.timeoutMs);
   }
   private registerCommands() {
@@ -260,7 +267,7 @@ export class SillbeamController implements vscode.Disposable {
         (f) => f.uri.scheme === "file",
       ) ?? [];
     const configured = folders
-      .map((f) => ({ folder: f, root: settings(f.uri).applicationRoot }))
+      .map((f) => ({ folder: f, root: this.settingsFor(f.uri).applicationRoot }))
       .filter((x) => x.root);
     let applications: Application[] = [];
     let issues: string[] = [];
@@ -428,14 +435,14 @@ export class SillbeamController implements vscode.Disposable {
     this.originalError = undefined;
     this.clearGraph();
   }
-  private changed(): void {
+  private changed(diagnosticsOnly = false): void {
     if (this.disposed) return;
     this.watchEnvironment();
     const snapshot = this.coordinator.snapshots.current;
     if (!snapshot) {
       this.rendered = undefined;
       this.diagnostics.clear();
-      this.invalidateAuxiliary();
+      if (!diagnosticsOnly) this.invalidateAuxiliary();
     } else if (snapshot !== this.rendered) {
       this.rendered = snapshot;
       this.refresh();
@@ -546,7 +553,9 @@ export class SillbeamController implements vscode.Disposable {
       liveDiagnoses: snapshot && coreData ? {
         generation: snapshot.generation,
         groups: presentCoreDiagnoses(coreData),
-        incomplete: coreData.completeness.diagnostics !== "complete",
+        analysis: coreData.analysis,
+        export: coreData.export,
+        completeness: coreData.completeness,
       } : undefined,
       explanationState: this.originalState,
       explanationPhase: this.originalPhase,

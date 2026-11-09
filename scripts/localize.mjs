@@ -1,5 +1,15 @@
 import fs from "node:fs";
 const de = {
+  "Partial Core export. Counts reflect available evidence.": "Unvollständiger Core-Export. Die Zahlen geben den verfügbaren Stand wieder.",
+  "Core diagnoses": "Core-Diagnosen",
+  "No Core diagnoses": "Keine Core-Diagnosen",
+  "Core diagnostics are incomplete": "Die Core-Diagnosen sind unvollständig",
+  "Affected modules": "Betroffene Module",
+  "Problem": "Problem",
+  "Impact": "Auswirkungen",
+  "Caution": "Warnhinweis",
+  "Resolution steps": "Lösungsschritte",
+  "Core did not provide a concrete resolution.": "Core hat keinen konkreten Lösungsweg geliefert.",
   Finding: "Finding",
   Module: "Modul",
   "Core explanation could not be loaded (exit {0}, expected {1}). Retry the explanation.":

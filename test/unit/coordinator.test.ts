@@ -59,3 +59,55 @@ test("application switch discards pending result and dispose never publishes", a
   assert.equal(c.snapshots.current, undefined);
   c.dispose();
 });
+
+test("a diagnosis refresh cancels the old locale and keeps the selected application", { timeout: 1000 }, async () => {
+  let language = "en";
+  let finishOld!: () => void;
+  let startOld!: (signal: AbortSignal) => void;
+  const oldStarted = new Promise<AbortSignal>((resolve) => { startOld = resolve; });
+  const oldGate = new Promise<void>((resolve) => { finishOld = resolve; });
+  let finishNew!: () => void;
+  let startNew!: () => void;
+  let complete!: () => void;
+  const newStarted = new Promise<void>((resolve) => { startNew = resolve; });
+  const completed = new Promise<void>((resolve) => { complete = resolve; });
+  const newGate = new Promise<void>((resolve) => { finishNew = resolve; });
+  const refreshScopes: (boolean | undefined)[] = [];
+  const c = new AnalysisCoordinator(
+    async (_app, signal) => {
+      const captured = language;
+      if (captured === "en") {
+        startOld(signal);
+        await oldGate;
+      } else {
+        startNew();
+        await newGate;
+      }
+      return { report, durationMs: 0, sourceFingerprint: captured };
+    },
+    (diagnosticsOnly) => {
+      refreshScopes.push(diagnosticsOnly);
+      if (c.phase === "ready") complete();
+    },
+  );
+  const snapshotFingerprint = () => c.snapshots.current?.sourceFingerprint;
+  c.setApplication(app);
+  c.request();
+  const oldSignal = await oldStarted;
+  refreshScopes.length = 0;
+  language = "de";
+  c.request(0, "diagnostics");
+  finishOld();
+  try {
+    assert.ok(oldSignal.aborted);
+    await newStarted;
+    assert.equal(c.application, app);
+    assert.ok(c.snapshots.current === undefined);
+  } finally {
+    finishNew();
+  }
+  await completed;
+  assert.equal(snapshotFingerprint(), "de");
+  assert.ok(refreshScopes.length > 0 && refreshScopes.every(Boolean));
+  c.dispose();
+});

@@ -45,6 +45,12 @@ for (const [key, [a, b]] of Object.entries(views)) {
   de[`view.${key}`] = b;
 }
 const properties = {
+  language: [
+    "string",
+    "auto",
+    "Language of Core diagnostics. Auto follows the VS Code display language.",
+    "Sprache der Core-Diagnosen. Auto übernimmt die Anzeigesprache von VS Code.",
+  ],
   automatic: [
     "boolean",
     true,
@@ -103,6 +109,7 @@ for (const [name, [type, value, a, b]] of Object.entries(properties)) {
     default: value,
     description: `%setting.${name}%`,
     scope: "resource",
+    ...(name === "language" ? { enum: ["auto", "de", "en"] } : {}),
     ...(name === "debounceMs"
       ? { minimum: 100, maximum: 10000 }
       : name === "timeoutMs"

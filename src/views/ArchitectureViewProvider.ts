@@ -1,5 +1,6 @@
 import * as vscode from "vscode";
 import { randomBytes } from "node:crypto";
+import type { CoreLiveDocument } from "../core/CoreData";
 import type { DiagnosisPresentation } from "./CoreDiagnosisPresentation";
 
 /** Presentation only; every value is read from the existing controller. */
@@ -16,10 +17,9 @@ export interface ArchitectureViewState {
   canRun: boolean;
   canInspect: boolean;
   busy: boolean;
-  liveDiagnoses?: {
+  liveDiagnoses?: Pick<CoreLiveDocument, "analysis" | "export" | "completeness"> & {
     generation: number;
     groups: DiagnosisPresentation[];
-    incomplete: boolean;
   };
   explanationState: string;
   explanationPhase: "idle" | "loading" | "ready" | "error" | "cancelled";
@@ -171,9 +171,11 @@ body{overflow-y:auto;scrollbar-color:var(--vscode-scrollbarSlider-background) tr
 <details class="secondary"><summary>${label("More actions")}</summary><div class="secondary-actions"><button data-command="sillbeam.selectApplication">${label("Select application")}</button><button id="inspect" data-command="sillbeam.inspectModule" disabled>${label("Inspect module")}</button><button id="inspect-verbose" data-command="sillbeam.inspectModuleVerbose" disabled>${label("Inspect module (verbose)")}</button><button data-command="sillbeam.settings">${label("Settings")}</button><button data-command="sillbeam.reload">${label("Reload")}</button></div></details>
 <details id="detail" class="detail" hidden><summary>${label("Details")}</summary><p id="detail-text"></p></details>
 <section class="results" aria-labelledby="core-results-title"><h2 id="core-results-title" data-legacy="${label("Core explanations")}" data-live="${label("Core diagnoses")}">${label("Core explanations")}</h2><div id="core-results"><p id="result-state" class="result-state" role="status">${label("Not loaded")}</p><p id="explanation-error" class="result-error" role="alert" hidden></p><button id="retry" class="cancel retry" data-command="sillbeam.showDiagnostics" hidden>${label("Retry Core explanations")}</button><div id="explanation-text" class="core-output" tabindex="0" aria-label="${label("Core explanations")}" hidden></div></div><div id="live-diagnoses" hidden
+data-partial="${label("Partial Core export. Counts reflect available evidence.")}"
 data-empty="${label("No Core diagnoses")}" data-incomplete="${label("Core diagnostics are incomplete")}"
 data-modules="${label("Affected modules")}" data-problem="${label("Problem")}" data-impact="${label("Impact")}"
 data-caution="${label("Caution")}" data-resolutions="${label("Resolution steps")}"
+data-no-resolution="${label("Core did not provide a concrete resolution.")}"
 data-finding="${label("Finding")}" data-findings="${label("Findings")}"></div></section>
 <p class="saved">${label("Saved files only")}</p>
 </main><script nonce="${nonce}">
@@ -199,7 +201,8 @@ function renderDiagnoses(live){
   region.replaceChildren();
   if(!live)return;
   const labels=region.dataset;
-  if(live.incomplete)append(region,'p',labels.incomplete,'result-state');
+  if(live.export.status==='partial')append(region,'p',labels.partial,'result-state');
+  if(live.completeness.diagnostics!=='complete')append(region,'p',labels.incomplete,'result-state');
   else if(!live.groups.length)append(region,'p',labels.empty,'result-state');
   function paragraph(parent,label,text,style){
     if(!text)return;
@@ -217,12 +220,12 @@ function renderDiagnoses(live){
     paragraph(body,labels.problem,group.problem);
     paragraph(body,labels.impact,group.impact);
     paragraph(body,labels.caution,group.caution,'diagnosis-caution');
-    if(group.resolutions.length){
+    if(group.resolution){
       append(body,'h3',labels.resolutions);
-      for(const steps of group.resolutions){
-        const list=append(body,'ol');
-        for(const step of steps)append(list,'li',step);
-      }
+      const list=append(body,'ol');
+      for(const step of group.resolution.steps)append(list,'li',step);
+    }else{
+      append(body,'p',labels.noResolution);
     }
     if(count){
       append(body,'h3',labels.findings);

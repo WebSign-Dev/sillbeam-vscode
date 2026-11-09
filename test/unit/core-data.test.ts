@@ -1,3 +1,6 @@
+import { presentCoreDiagnoses } from "../../src/views/CoreDiagnosisPresentation";
+import type { Uri, WorkspaceConfiguration } from "vscode";
+import { configurationChange, diagnosisLocale, settings } from "../../src/configuration/Settings";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import example from "../fixture/core-data/live.de.json";
@@ -102,4 +105,72 @@ test("API candidates stop on missing or malformed capabilities", async () => {
       return response;
     }), error);
   }
+});
+
+test("presentation keeps Core metadata and selects the first resolution with steps in the exported locale", () => {
+  const live = structuredClone(example);
+  const diagnosis = live.diagnostics.diagnoses[0];
+  const selected = {
+    id: "selected",
+    kind: "option",
+    files: ["src/Module.php"],
+    configuration: ["sillbeam.modules"],
+    translations: { de: { steps: ["Erster Schritt", "Zweiter Schritt"] } },
+  };
+  Object.assign(diagnosis, { resolutions: [
+    { ...selected, id: "english-only", translations: { en: { steps: ["English step"] } } },
+    { ...selected, id: "empty", translations: { de: { steps: [] } } },
+    selected,
+    { ...selected, id: "later", kind: "technical" },
+  ] });
+  const data = parseCoreLive(result(1, live), "de").coreData!;
+  const [shown] = presentCoreDiagnoses(data);
+  assert.deepEqual(shown.resolution, {
+    id: selected.id,
+    kind: selected.kind,
+    files: selected.files,
+    configuration: selected.configuration,
+    steps: selected.translations.de.steps,
+  });
+  for (const key of ["id", "basis", "severity", "descriptors"] as const)
+    assert.deepEqual(shown[key], diagnosis[key]);
+  assert.deepEqual(shown.ruleCodes, diagnosis.rule_codes);
+  assert.equal(shown.locale, "de");
+  data.diagnostics.diagnoses[0].resolutions = [];
+  const [withoutSteps] = presentCoreDiagnoses(data);
+  assert.equal(withoutSteps.resolution, undefined);
+  assert.deepEqual(withoutSteps.findings, shown.findings);
+});
+
+test("auto follows the editor, de and en override it, and unsupported locales use the Core default", async () => {
+  for (const [configured, editor, expected] of [
+    [undefined, "de-DE", "de"],
+    ["auto", "fr", "en"],
+    ["de", "en", "de"],
+    ["en", "de", "en"],
+    ["invalid", "de", "de"],
+  ] as const) {
+    const config = {
+      get: (key: string, fallback: unknown) => key === "language" ? configured ?? fallback : fallback,
+    } as WorkspaceConfiguration;
+    await assert.rejects(runArchitectureCheck("0.4.0", diagnosisLocale(settings(config).language, editor), async (args) => {
+      if (args[0] === "sillbeam:api:capabilities") return result(0, capabilities);
+      assert.ok(args.includes(`--locale=${expected}`));
+      return result(4, undefined, "end of probe");
+    }), /end of probe/);
+  }
+});
+
+test("configuration changes route scoped language changes separately from reloads", () => {
+  const root = {} as Uri;
+  const changed = (...keys: string[]) => ({
+    affectsConfiguration: (key: string, scope?: Uri) =>
+      keys.includes(key) && (key !== "sillbeam.language" || scope === root),
+  });
+  assert.equal(configurationChange(changed("sillbeam.language"), root), "language");
+  assert.equal(configurationChange(changed("sillbeam.language")), undefined);
+  assert.equal(configurationChange(changed("sillbeam.language"), {} as Uri), undefined);
+  assert.equal(configurationChange(changed("sillbeam.language", "sillbeam.timeoutMs"), root), "reload");
+  assert.equal(configurationChange(changed("sillbeam.applicationRoot"), root), "reload");
+  assert.equal(configurationChange(changed("editor.fontSize"), root), undefined);
 });

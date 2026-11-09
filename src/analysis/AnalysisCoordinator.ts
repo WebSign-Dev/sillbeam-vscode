@@ -22,7 +22,7 @@ export class AnalysisCoordinator {
       durationMs: number;
       sourceFingerprint: string;
     }>,
-    private readonly changed: () => void,
+    private readonly changed: (diagnosticsOnly?: boolean) => void,
   ) {}
   setApplication(app: Application | undefined): void {
     this.invalidate();
@@ -31,28 +31,29 @@ export class AnalysisCoordinator {
     this.phase = "idle";
     this.changed();
   }
-  invalidate(): number {
+  invalidate(diagnosticsOnly = false): number {
     if (this.timer) clearTimeout(this.timer);
     this.timer = undefined;
     this.active?.abort();
     const n = this.snapshots.invalidate();
     this.phase = "stale";
     this.error = undefined;
-    this.changed();
+    this.changed(diagnosticsOnly);
     return n;
   }
-  request(delay = 0): void {
+  request(delay = 0, scope: "all" | "diagnostics" = "all"): void {
     if (this.disposed || !this.application) return;
-    const generation = this.invalidate();
+    const diagnosticsOnly = scope === "diagnostics";
+    const generation = this.invalidate(diagnosticsOnly);
     const app = this.application;
     this.phase = "queued";
-    this.changed();
+    this.changed(diagnosticsOnly);
     this.timer = setTimeout(() => {
       this.timer = undefined;
-      void this.start(app, generation);
+      void this.start(app, generation, diagnosticsOnly);
     }, delay);
   }
-  private async start(app: Application, generation: number): Promise<void> {
+  private async start(app: Application, generation: number, diagnosticsOnly: boolean): Promise<void> {
     await this.task;
     if (
       this.disposed ||
@@ -63,7 +64,7 @@ export class AnalysisCoordinator {
     const controller = new AbortController();
     this.active = controller;
     this.phase = "running";
-    this.changed();
+    this.changed(diagnosticsOnly);
     const task = (async () => {
       try {
         const result = await this.analyze(app, controller.signal);
@@ -93,7 +94,7 @@ export class AnalysisCoordinator {
       } finally {
         if (this.active === controller) this.active = undefined;
         if (this.snapshots.isCurrent(generation) && !this.disposed)
-          this.changed();
+          this.changed(diagnosticsOnly);
       }
     })();
     this.task = task;

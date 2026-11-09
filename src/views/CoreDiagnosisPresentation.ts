@@ -1,16 +1,29 @@
-import { coreTranslation, type CoreLiveDocument } from "../core/CoreData";
+import { coreTranslation, type CoreLiveDocument, type LiveResolution } from "../core/CoreData";
+
+type LiveDiagnosis = CoreLiveDocument["diagnostics"]["diagnoses"][number];
+type ResolutionPresentation = Omit<LiveResolution, "translations"> & { steps: string[] };
 
 export interface DiagnosisPresentation {
+  id: string;
+  basis: LiveDiagnosis["basis"];
+  severity: LiveDiagnosis["severity"];
+  ruleCodes: string[];
+  moduleIdentities: string[];
+  descriptors: LiveDiagnosis["descriptors"];
+  locale: string;
   title: string;
   modules: string[];
   problem?: string;
   impact?: string;
   caution?: string | null;
-  resolutions: string[][];
+  resolution?: ResolutionPresentation;
   findings: {
     index: number;
     message: string;
-    location?: { path: string; line: number };
+    rule: string;
+    severity: LiveDiagnosis["severity"];
+    hint?: string | null;
+    location?: NonNullable<CoreLiveDocument["diagnostics"]["findings"][number]["location"]>;
     detail?: { problem?: string; impact?: string; caution: boolean };
   }[];
 }
@@ -28,9 +41,13 @@ export function presentCoreDiagnoses(data: CoreLiveDocument): DiagnosisPresentat
       if (finding?.diagnosis_id !== diagnosis.id) continue;
       const detail = details.get(index);
       const detailText = detail && coreTranslation(detail.translations, locale);
+      const findingText = coreTranslation(finding.translations, locale);
       findings.push({
         index,
-        message: coreTranslation(finding.translations, locale)?.message ?? finding.message,
+        message: findingText?.message ?? finding.message,
+        hint: findingText?.hint,
+        rule: finding.rule,
+        severity: finding.severity,
         location: finding.location ?? undefined,
         detail: detail && detailText && {
           problem: detailText.problem === text?.problem ? undefined : detailText.problem,
@@ -42,7 +59,22 @@ export function presentCoreDiagnoses(data: CoreLiveDocument): DiagnosisPresentat
       });
     }
 
+    let resolution: ResolutionPresentation | undefined;
+    for (const { translations, ...metadata } of diagnosis.resolutions) {
+      const steps = translations[locale]?.steps;
+      if (!steps?.some((step) => step.trim())) continue;
+      resolution = { ...metadata, steps };
+      break;
+    }
+
     return {
+      id: diagnosis.id,
+      basis: diagnosis.basis,
+      severity: diagnosis.severity,
+      ruleCodes: diagnosis.rule_codes,
+      moduleIdentities: diagnosis.modules,
+      descriptors: diagnosis.descriptors,
+      locale,
       title: text?.title || diagnosis.rule_codes.join(", ") || diagnosis.id,
       modules: diagnosis.modules.map((identity) => {
         const id = moduleIds.get(identity);
@@ -51,9 +83,7 @@ export function presentCoreDiagnoses(data: CoreLiveDocument): DiagnosisPresentat
       problem: text?.problem,
       impact: text?.impact,
       caution: text?.caution,
-      resolutions: diagnosis.resolutions
-        .map((resolution) => coreTranslation(resolution.translations, locale)?.steps ?? [])
-        .filter((steps) => steps.length > 0),
+      resolution,
       findings,
     };
   });
