@@ -25,8 +25,8 @@ for (const name of ["backend", "app"]) {
   } else {
     const result = spawnSync(
       "composer",
-      ["install", "--no-interaction", "--prefer-dist"],
-      { cwd: root, stdio: "inherit" },
+      ["install", "--no-interaction", "--no-dev", "--no-plugins", "--no-scripts", "--prefer-dist"],
+      { cwd: root, stdio: "inherit", shell: process.platform === "win32" },
     );
     if (result.status !== 0) throw new Error("Composer installation failed");
   }

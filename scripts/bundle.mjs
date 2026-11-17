@@ -7,5 +7,5 @@ await build({
   target: "node22",
   external: ["vscode"],
   outfile: "dist/extension.js",
-  sourcemap: true,
+  sourcemap: "external",
 });

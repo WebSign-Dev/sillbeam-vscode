@@ -1,22 +1,44 @@
 # Sillbeam for VS Code
 
-Local architecture diagnostics for Symfony applications with an existing [Sillbeam Core](https://github.com/WebSign-Dev/sillbeam-core) installation. Core owns every architecture rule, finding, suggestion and graph. This extension runs Core and presents its original results; it never installs or changes Core.
+Local architecture diagnostics for Symfony applications with an existing Sillbeam Core installation. Core supplies the architecture rules, findings, suggestions and graphs. The extension runs the installed Core and presents its results. [Sillbeam Core](https://github.com/WebSign-Dev/sillbeam-core)
 
 ## Install and use
 
-1. Use VS Code **1.144.0 or later**, local PHP **8.4+**, and a Symfony application with installed **Core v0.3.0** or **Core v0.4.0**. Core v0.4.0 uses the Core Data **Live v1** contract.
-2. Choose **Extensions → … → Install from VSIX…** and select `sillbeam-for-vs-code-0.1.0.vsix`. Reload VS Code if requested.
+1. Use VS Code **1.144.0 or a later 1.x version** (`engines.vscode: ^1.144.0`), local PHP **8.4+**, and a Symfony application with a compatible Core installation. The compatibility section below lists the versions and revisions covered.
+2. In VS Code, choose **Extensions → … → Install from VSIX…** and select `sillbeam-for-vs-code-0.1.0.vsix`. Reload if requested. To build the VSIX from this checkout, run `npm ci --ignore-scripts` and `npm run package`.
 3. Open and trust the workspace. Sillbeam searches Composer applications up to eight directory levels and 5,000 directories, including `backend/`, `app/` and monorepos. Multiple applications are selected through Quick Pick; multi-root workspaces are supported. The last chosen application is reused when still present.
 4. Open the **Sillbeam** activity-bar container. Use **Run Check** or save a relevant source/configuration file. Findings appear as line diagnostics and in Problems. The native diagnostic hover shows the original message once; Sillbeam adds the Core relationship, hint and rule without repeating that message; Locations opens the verified file/line.
 5. **Run Check** updates the Architecture summary and displays the available Core diagnoses. Doctor runs only on request. Generate or focus a graph and open its SVG image in a script-free webview; keyboard-accessible zoom and scrolling are available. Module inspection selects the full descriptor identity and displays Core's original text, optionally verbose.
 
 **Deutsch:** Über **Erweiterungen → … → Aus VSIX installieren…** installieren. In einem vertrauenswürdigen Symfony-Workspace den Sillbeam-Bereich öffnen und **Architektur prüfen** wählen. Die Bedienelemente folgen der VS-Code-Sprache. Für Core v0.4.0 lässt sich die Diagnosesprache separat über `sillbeam.language` einstellen. Core v0.3.0 zeigt seine ursprüngliche CLI-Ausgabe.
 
-Core checks **saved files only**. Editing invalidates editor diagnostics immediately. Dirty documents never receive diagnostics for their unsaved text. Incomplete analyses remain explicitly incomplete; exit 1 is a normal violation result. Findings without a verified path and line remain visible in Locations, without an invented editor position. Locations outside the canonical active application are not opened.
+Core checks **saved files only**. Editing invalidates editor diagnostics immediately. Save and check again before navigating to a finding in a dirty document. Incomplete analyses remain explicitly incomplete. Exit 1 is a normal violation result. Findings without a verified path and line remain visible in Locations. Navigation stays within the canonical active application. To uninstall, choose **Uninstall** in the extension's menu.
+
+The extension ID for CLI installation and removal is `WebSign-Dev.sillbeam-for-vs-code`.
+
+```sh
+code --install-extension sillbeam-for-vs-code-0.1.0.vsix
+code --uninstall-extension WebSign-Dev.sillbeam-for-vs-code
+```
+
+## Compatibility and current limits
+
+| Core | Integration | Verified version |
+| --- | --- | --- |
+| v0.3.0 | Original JSON check and CLI explanations | v0.3.0 at `5a6694c5a06fb78adc08ab61215922e953a9368d` |
+| v0.4.0 line | Core Data Live v1 with capability and locale discovery | `dev-v0.4.x` at `522511fc4e68a6f163cca72a53c47f35cf3a493c` |
+
+Local acceptance covers Linux, PHP 8.5, Symfony 7.4 and VS Code 1.144.0. The v0.4.0 result applies to the revision above. A stable Core v0.4.0 tag was unavailable for acceptance. The GitHub workflow defines additional Windows and macOS checks.
+
+Use a trusted workspace with a real local filesystem. Restricted Mode and virtual workspaces disable the extension. PHP and the application must be accessible to the VS Code extension host in the same filesystem environment. Remote extension hosts such as SSH, WSL and Dev Containers remain unverified. On Windows, cancellation targets the PHP child process. Termination of its descendants remains unverified.
+
+Discovery does not follow directory symlinks or report every depth-limit hit. For a deeper or symlinked application, open its canonical workspace location and set `sillbeam.applicationRoot` if needed. Module inspection selects full descriptor FQCNs and opens Core’s text in a read-only editor.
+
+The extension is distributed under MIT. The VSIX includes the license and third-party notices. [Release notes for v0.1.0](docs/releases/v0.1.0.md)
 
 ## Architecture diagnoses
 
-With Core v0.4.0, the extension checks capabilities and requests Live v1 in the selected diagnosis language. Each diagnosis immediately shows the first Core resolution with steps in the returned language, in Core's order and with all steps intact. The labels **Procedure** and **Possible resolution** reflect Core's classification. They describe what Core suggests checking or changing. They carry no repair guarantee. Relevant cautions, file paths and configuration are visible alongside the steps. Problem context, findings and verified locations are available under **Problem and background**. If Core supplies no steps, the view says so. A partial export is flagged separately from the architecture verdict.
+With Core v0.4.0, the extension checks capabilities and requests Live v1 in the selected diagnosis language. Each diagnosis immediately shows the first Core resolution with steps in the returned language, in Core's order and with all steps intact. The labels **Procedure** and **Possible resolution** reflect Core's classification. They describe what Core suggests checking or changing. They carry no repair guarantee. Relevant cautions, file paths and configuration are visible alongside the steps. Problem context, findings and verified locations are available under **Problem and background**. If Core supplies no steps, the view says so. The view shows export completeness and Core's localized export issues. When Core cannot verify a project-relative path, the verdict is labeled as the result of the last check. Run Check again after editing sources outside the monitored application.
 
 With Core v0.3.0, the extension loads the original CLI explanations after the JSON check and caches them for that saved-source snapshot. If the explanation fails to load, the architecture summary remains visible and **Retry Core explanations** retries the text. **Full Core Explanations** reveals the Architecture view.
 
@@ -38,7 +60,7 @@ All settings use the `sillbeam.` prefix and can be configured per workspace fold
 
 The diagnosis language affects Core text only. Buttons, menus and status labels follow the VS Code display language. Changing the diagnosis language refreshes Live results for the current application without running discovery again.
 
-PHP, YAML/YML, XML, JSON/lock files, `bin/console`, and root Symfony `.env`, `.env.local`, `.env.<environment>`, `.env.<environment>.local` and compiled `.env.local.php` are relevant. Watchers and source fingerprints use the same file policy and exclude workspace settings in `.vscode/settings.json`. Environment contents are hashed only; no environment values enter logs or plugin UI. Changes to open documents are handled through editor events; external filesystem events handle closed files. Composer changes also trigger rediscovery. Vendor paths, `.git`, `node_modules`, `var`, `dist` and `build` are excluded from source analysis scheduling. Custom Composer `vendor-dir` and installed-package symlinks are supported; discovery does not follow directory symlinks recursively. For deeper applications set `applicationRoot` explicitly. Content fingerprints are stored in each snapshot and checked before/after both JSON analysis and original-text loading, including cached text reads. Text exits must also agree with the snapshot. Source fingerprints before/after checks guard against changed disk evidence; snapshot collection is bounded at 10,000 directories and 100,000 files and fails explicitly when exceeded.
+PHP, YAML/YML, XML, JSON/lock files, `bin/console`, and root Symfony `.env`, `.env.local`, `.env.<environment>`, `.env.<environment>.local` and compiled `.env.local.php` are relevant. Watchers and source fingerprints use the same file policy and exclude workspace settings in `.vscode/settings.json`. The file fingerprint hashes environment contents. Process errors omit raw CLI output. Original Core results can contain application-provided details. Editor events handle changes to clean open documents; filesystem events also invalidate closed files and external changes while a document is dirty. Composer changes also trigger rediscovery. Vendor paths, `.git`, `node_modules`, `var`, `dist` and `build` are excluded from source analysis scheduling. Custom Composer `vendor-dir` and installed-package symlinks are supported; discovery does not follow directory symlinks recursively. For deeper applications set `applicationRoot` explicitly. Content fingerprints are stored in each snapshot and checked before/after both JSON analysis and original-text loading, including cached text reads. Text exits must also agree with the snapshot. Source fingerprints before/after checks guard against changed disk evidence; snapshot collection is bounded at 10,000 directories and 100,000 files and fails explicitly when exceeded.
 
 ## Safety and cancellation
 
@@ -49,30 +71,20 @@ Graph files go into an isolated directory in VS Code global storage outside the 
 ## Development and verification
 
 ```sh
-npm ci
-npm run compile
-npm run lint
+npm ci --ignore-scripts
 npm run fixture
-npm test
-npm run package
+npm run fixture:live
+npm run test:release
 ```
 
-`npm run fixture` installs the lockfile-pinned real Symfony/Core v0.3.0 applications under ignored `.test-workspace/backend` and `.test-workspace/app`. Requires Composer, PHP 8.4+, and access to the locked Composer repositories. Alternatively provide `SILLBEAM_VENDOR_CACHE=/absolute/path/to/vendor` to reuse already installed dependencies; the script verifies the exact Core tag commit before copying them. Reference repositories are never modified.
+`npm run fixture` installs the lockfile-pinned real Symfony/Core v0.3.0 applications under ignored `.test-workspace/backend` and `.test-workspace/app`. Use Composer, PHP 8.5 as in CI, and access to the locked Composer repositories. Both fixture lockfiles require PHP 8.4.1 or later. To reuse already installed dependencies, set `SILLBEAM_VENDOR_CACHE=/absolute/path/to/vendor`. The script verifies the exact Core tag commit before copying them. Reference repositories are never modified.
 
-`npm test` runs unit tests, the inline Architecture acceptance tests, the official `@vscode/test-electron` Extension Development Host suite, and a separate real untrusted-workspace suite. First execution downloads VS Code 1.144.0 unless `VSCODE_EXECUTABLE_PATH` identifies a compatible executable. A graphical display is required (on headless Linux use Xvfb). The trust test removes the runner's default `--disable-workspace-trust` argument through a test-only launcher. It asserts the workspace really is untrusted.
+`npm test` runs unit tests, the Core v0.3.0 Extension Development Host suites and a separate real untrusted-workspace suite. `npm run test:release` adds lint, Core Live acceptance, a fresh VSIX build, archive inspection, and installed VSIX smoke tests with both Core revisions. Archive inspection requires the PHP ZIP and SimpleXML extensions. Each smoke test installs and removes the VSIX in a disposable profile. First execution downloads VS Code 1.144.0 through the VS Code test runner unless `VSCODE_EXECUTABLE_PATH` points to the executable. A graphical display is required (on headless Linux use Xvfb). The trust test asserts that the workspace is untrusted.
 
 `npm run test:visual` additionally exercises the actual Architecture webview through the local Electron debugger (port 9239), saving screenshots and layout metrics under ignored `artifacts/architecture-final/en`. Run after compiling; requires the real fixtures and a graphical display. For German, use `SILLBEAM_TEST_LOCALE=de npm run test:visual` with a German language pack installed in the isolated `.test-workspace/.extensions` profile. Do not run fixture-mutating suites concurrently. See [final Architecture QA](docs/architecture-final-qa.md).
 
-For the Live v1 Extension Host test, set `SILLBEAM_LIVE_WORKSPACE` to a disposable Symfony application under `.test-workspace/` with Core `dev-v0.4.x` installed through Composer. Use the existing A/B fixture structure. Make A's `Consumer.php` reference `App\Module\B\Target`, declare B's dependency on A and configure an unknown module override. This yields a Core option with a caution and a technical procedure with a configuration address. Run `npm run test:live` after compiling, optionally with `SILLBEAM_TEST_LOCALE=de` and the German language pack. The test updates workspace settings, temporarily edits the consumer file and captures screenshots in `artifacts/final-v0.1.0/`.
+`npm run fixture:live` creates a disposable Symfony application under `.test-workspace/core-v0.4-release`. It installs locked Composer dependencies and takes Core from an archive of the audited revision listed above. Set `SILLBEAM_CORE_REPOSITORY` if the checkout is outside the default location `../sillbeam-core`. To run Live acceptance by itself after compiling, use `npm run test:live`. For the German UI use `SILLBEAM_TEST_LOCALE=de npm run test:live` with the German language pack installed in `.test-workspace/.extensions`. Set `SILLBEAM_TEST_LANGUAGE_PACKS` to the `languagepacks.json` created by VS Code in the profile used to install that pack. Live screenshots go under `artifacts/core-live/`.
 
 For manual debugging, open this repository in VS Code and press F5. Build before launching. The test suite mutates only its disposable fixtures. See [review-fix evidence and screenshots](docs/review-fixes.md), [verification and acceptance evidence](docs/verification.md) and the [German completion report](docs/abschlussbericht.md).
 
-## Compatibility and current limits
-
-Linux, PHP 8.5, Symfony 7.4 and VS Code 1.144.0 are the tested environment. Windows/macOS and remote extension hosts have not been runtime-tested. PHP must run in the same filesystem environment as the extension host; remote PHP and virtual workspaces are unsupported. Windows cancellation uses Node's direct child termination; descendant termination is not verified. Symlinked source directories are excluded from fingerprints/discovery; choose their canonical application root instead. Core module IDs are display labels; commands select FQCNs.
-
-Graph requests now publish only the latest valid result; each attempt cleans its own directory unless ownership transfers to the active graph. Cancellation also closes an outstanding module picker. Deactivation waits for graph cleanup. Doctor clears an earlier result when a new check starts and exposes loading/error/cancelled states. Remaining initial follow-up: discovery does not currently warn when only its depth limit is reached.
-
-This is a local prototype, not a Marketplace publication. Before public distribution: review publisher/branding, icons, cross-platform process behavior, all known minor follow-ups, dependency advisories in development tooling, accessibility/theme visual QA and the intended support matrix. Runtime dependency audit is clean; build/test tooling still reports upstream advisories. License: MIT, as selected by the project owner.
-
-Module inspection uses its original read-only text document.
+Use `npm run verify:vsix` to check a fresh archive against its manifest, file allowlist, license notices and build output. Run `npm audit --omit=dev` for the bundled dependencies and `npm audit` for the complete development lockfile.

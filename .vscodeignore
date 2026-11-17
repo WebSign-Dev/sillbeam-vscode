@@ -4,8 +4,9 @@
 !README.md
 !CHANGELOG.md
 !LICENSE
-!resources/**
-!l10n/**
+!resources/icon.png
+!resources/sillbeam.svg
+!l10n/bundle.l10n.json
+!l10n/bundle.l10n.de.json
 !dist/extension.js
-!dist/extension.js.map
 !THIRD_PARTY_NOTICES.md

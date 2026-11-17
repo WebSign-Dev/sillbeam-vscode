@@ -72,6 +72,11 @@ export interface CoreLiveDocument {
   architecture: Pick<ArchitectureReport, "modules" | "projects">;
   diagnostics: { findings: LiveFinding[]; diagnoses: LiveDiagnosis[] };
   references: { module: Record<string, unknown>[]; application: Record<string, unknown>[] };
+  errors: {
+    code: string;
+    domain: "architecture" | "diagnostics" | "references" | "graph" | "source_inventory" | "doctor" | "export";
+    translations: Record<string, { message: string }>;
+  }[];
   i18n: {
     available_locales: string[];
     included_locales: string[];
@@ -90,21 +95,16 @@ function readDocument<T>(label: string, result: ProcessResult, validate: Validat
   try {
     value = JSON.parse(result.stdout);
   } catch {
-    throw new Error(`Invalid ${label} JSON (exit ${result.exitCode})${stderrDetail(result)}`);
+    throw new Error(`Invalid ${label} JSON (exit ${result.exitCode})`);
   }
   if (!validate(value))
     throw new Error(`Invalid ${label} schema: ${ajv.errorsText(validate.errors)}`);
   return value;
 }
 
-function stderrDetail(result: ProcessResult): string {
-  const detail = result.stderr.trim().slice(0, 2000);
-  return detail ? `: ${detail}` : "";
-}
-
 export function selectLiveLocale(result: ProcessResult, language: string): string {
   if (result.exitCode !== 0)
-    throw new Error(`Core capabilities failed (exit ${result.exitCode})${stderrDetail(result)}`);
+    throw new Error(`Core capabilities failed (exit ${result.exitCode})`);
   const { profiles: { live }, available_locales, default_locale } =
     readDocument("Core capabilities", result, validateCapabilities);
   if (
@@ -128,7 +128,7 @@ export function coreTranslation<T>(translations: Record<string, T>, locale: stri
 
 export function parseCoreLive(result: ProcessResult, locale: string): ArchitectureReport {
   if (![0, 1, 2, 3].includes(result.exitCode))
-    throw new Error(`Core Live failed (exit ${result.exitCode})${stderrDetail(result)}`);
+    throw new Error(`Core Live failed (exit ${result.exitCode})`);
   const coreData = readDocument("Core Live", result, validateLive);
   const { analysis, export: exported, architecture, diagnostics, summary, references, i18n } = coreData;
   const expected =
@@ -188,11 +188,7 @@ export async function runArchitectureCheck(
   // An unknown command can boot Symfony on Core 0.3, before its diagnostic bypass.
   if (!usesLiveDiagnostics(version)) {
     const legacy = await run(["sillbeam:architecture", "--format=json"]);
-    try {
-      return { report: parseArchitecture(legacy.stdout, legacy.exitCode), durationMs: legacy.durationMs };
-    } catch (error) {
-      throw new Error(`${String(error)}\n${legacy.stderr.slice(0, 2000)}`);
-    }
+    return { report: parseArchitecture(legacy.stdout, legacy.exitCode), durationMs: legacy.durationMs };
   }
   const capabilities = await run(["sillbeam:api:capabilities", "--format=json"]);
   const locale = selectLiveLocale(capabilities, language);

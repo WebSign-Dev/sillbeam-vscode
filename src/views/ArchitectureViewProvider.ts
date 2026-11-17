@@ -21,6 +21,8 @@ export interface ArchitectureViewState {
     generation: number;
     groups: DiagnosisPresentation[];
     openableFiles: string[];
+    pathsUnavailable: boolean;
+    exportIssues: string[];
   };
   explanationState: string;
   explanationPhase: "idle" | "loading" | "ready" | "error" | "cancelled";
@@ -201,6 +203,7 @@ body{overflow-y:auto;scrollbar-color:var(--vscode-scrollbarSlider-background) tr
 <details id="detail" class="detail" hidden><summary>${label("Details")}</summary><p id="detail-text"></p></details>
 <section class="results" aria-labelledby="core-results-title"><h2 id="core-results-title" data-legacy="${label("Core explanations")}" data-live="${label("Core diagnoses")}">${label("Core explanations")}</h2><div id="core-results"><p id="result-state" class="result-state" role="status">${label("Not loaded")}</p><p id="explanation-error" class="result-error" role="alert" hidden></p><button id="retry" class="cancel retry" data-command="sillbeam.showDiagnostics" hidden>${label("Retry Core explanations")}</button><div id="explanation-text" class="core-output" tabindex="0" aria-label="${label("Core explanations")}" hidden></div></div><div id="live-diagnoses" hidden
 data-partial="${label("Partial Core export. Counts reflect available evidence.")}"
+data-paths-unavailable="${label("Some source paths could not be verified. Run Check again after changing those sources.")}"
 data-export-unavailable="${label("Core export unavailable.")}"
 data-empty="${label("No Core diagnoses")}" data-incomplete="${label("Core diagnostics are incomplete")}"
 data-modules="${label("Affected modules")}" data-problem="${label("Problem")}" data-impact="${label("Impact")}"
@@ -251,6 +254,8 @@ function renderDiagnoses(live){
   if(live.export.status==='unavailable')append(region,'p',labels.exportUnavailable,'result-state');
   else if(live.completeness.diagnostics!=='complete')append(region,'p',labels.incomplete,'result-state');
   else if(!live.groups.length)append(region,'p',labels.empty,'result-state');
+  if(live.pathsUnavailable)append(region,'p',labels.pathsUnavailable,'result-state');
+  for(const issue of new Set(live.exportIssues))append(region,'p',issue,'result-state');
   const categories=JSON.parse(labels.categories);
   function paragraph(parent,label,text,style){
     if(!text)return;

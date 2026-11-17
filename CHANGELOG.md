@@ -1,24 +1,13 @@
 # Changelog
 
-## Unreleased — v0.1.0 review fixes
+## 0.1.0
 
-- Present Core v0.4.0 Live v1 diagnoses with one Core resolution, visible cautions and expandable background details.
-- Add independent Core diagnosis language selection and retain the original CLI output for Core v0.3.0.
+- Discover Composer applications in trusted single-root and multi-root Symfony workspaces. Support custom vendor directories and explicit application selection.
+- Run cancellable checks on saved sources. Show findings in Problems, add Core context to hover and navigate to verified source locations.
+- Use Core Data Live v1 with the Core v0.4.0 line. Show the first Core resolution with every step and its cautions. Surface incomplete exports and missing resolutions.
+- Preserve Core v0.3.0 CLI explanations. Bind explanations, diagnostics and graph results to saved-source checks.
+- Provide Doctor, Core-rendered SVG graphs and read-only module inspection.
+- Localize the UI in English and German. Configure the Live v1 diagnosis language independently.
+- Verify the release with Core fixtures, real VS Code hosts, Restricted Mode checks and installed VSIX smoke tests. Package the MIT license and bundled dependency notices.
 
-- Bind original explanations to saved-content snapshot evidence and matching Core exit semantics.
-- Keep the original diagnostic message once in native hover; add only safe supplementary Core context.
-- Share watch/fingerprint rules including Symfony environment variants; never expose their contents.
-- Order graph requests, clean owned cache directories reliably and cancel pending module selection.
-- Clear stale Doctor successes and refresh cancellation actions during auxiliary work.
-- Compact native views with semantic icons, view actions, explicit availability and localized labels.
-- Expand real Core, native Host, Restricted Mode and graphical Dark/Light regression coverage.
-
-## 0.1.0 — 2026-11-03
-
-- Initial local VS Code integration for Sillbeam Core v0.3.0.
-- Bounded multi-root Composer application detection, custom vendor paths and explicit root selection.
-- Serialized, cancellable saved-file checks, schema validation and stale snapshot rejection.
-- Native Problems diagnostics, safe hover, source navigation and Sillbeam views.
-- Original Core explanation cache, Doctor, safe Core-rendered SVG and descriptor inspection.
-- Official English/German localization and MIT license.
-- Unit and real Symfony/Core Extension Host tests, including Restricted Mode.
+[Release notes for v0.1.0](docs/releases/v0.1.0.md)

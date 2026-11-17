@@ -23,3 +23,15 @@ test("SVG disallows active or external content", () => {
   ])
     assert.throws(() => validateSvg(`<svg>${fragment}</svg>`));
 });
+
+test("SVG requires a well-formed SVG document and accepts the Core XML declaration", () => {
+  assert.doesNotThrow(() =>
+    validateSvg('<?xml version="1.0" encoding="UTF-8"?><svg xmlns="http://www.w3.org/2000/svg"><g/></svg>'),
+  );
+  for (const svg of [
+    '<svg xmlns="http://www.w3.org/2000/svg"><g></svg>',
+    '<svg xmlns="http://www.w3.org/2000/svg"><text>&unknown;</text></svg>',
+    '<svg xmlns="http://www.w3.org/2000/svg"/><svg></svg>',
+    '<svg xmlns="urn:example"><g/></svg>',
+  ]) assert.throws(() => validateSvg(svg), /Invalid SVG/);
+});

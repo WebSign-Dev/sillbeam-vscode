@@ -1,5 +1,7 @@
 import * as vscode from "vscode";
 import assert from "node:assert/strict";
+import { readFile, writeFile } from "node:fs/promises";
+import path from "node:path";
 import type { SillbeamController } from "../../src/extension";
 export async function run(): Promise<void> {
   const ext = vscode.extensions.getExtension<SillbeamController>(
@@ -10,7 +12,45 @@ export async function run(): Promise<void> {
     ext.extensionPath.includes(".install-extensions"),
     "Must use the installed package, not development sources",
   );
+  assert.equal(ext.id.toLowerCase(), "websign-dev.sillbeam-for-vs-code");
+  assert.equal(ext.packageJSON.version, "0.1.0");
   const controller = await ext.activate();
+  const application = controller.coordinator.application;
+  assert.ok(application, "Installed extension must detect the Composer application");
+  const live = process.env.SILLBEAM_INSTALLED_LIVE === "1";
+  assert.match(application.version, live ? /^(?:dev-(?:dev-)?v0\.4\.x|v?0\.4\.0)$/ : /^v?0\.3\.0$/);
+  const consumer = vscode.Uri.file(path.join(application.root, "src/Module/A/Consumer.php"));
+  let original: Buffer | undefined;
+  try {
+    await verifyApplication(controller, live);
+    if (!live) {
+      original = await readFile(consumer.fsPath);
+      await writeFile(consumer.fsPath,
+        "<?php\nnamespace App\\Module\\A;\nfinal class Consumer { public function run(\\App\\Module\\B\\Target $target): void {} }\n");
+      await controller.runCheck();
+    }
+    const deadline = Date.now() + 15000;
+    while (!vscode.languages.getDiagnostics(consumer).some((item) =>
+      item.source === "Sillbeam" && item.code === "code.undeclared_dependency" && item.range.start.line === 2
+    )) {
+      if (Date.now() > deadline) throw new Error("Installed package did not publish the expected diagnostic");
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    await vscode.commands.executeCommand("sillbeam.runDoctor");
+    assert.ok(controller.doctor);
+    await vscode.commands.executeCommand("sillbeam.generateGraph");
+    const graph = controller.graphItems()[0].resourceUri;
+    assert.ok(graph, "Installed package must export a graph");
+    assert.ok((await readFile(graph.fsPath, "utf8")).includes("<svg"));
+    console.log(`PASS: installed VSIX activated with Core ${application.version}, diagnostics, Doctor and graph.`);
+  } finally {
+    controller.dispose();
+    await controller.settled();
+    if (original) await writeFile(consumer.fsPath, original);
+  }
+}
+
+async function verifyApplication(controller: SillbeamController, live: boolean): Promise<void> {
   const start = Date.now();
   while (!controller.coordinator.snapshots.current) {
     if (Date.now() - start > 15000)
@@ -23,24 +63,22 @@ export async function run(): Promise<void> {
     controller.coordinator.snapshots.current.report.schema_version,
     1,
   );
-  while (controller.architectureState().explanationPhase !== "ready") {
-    if (
-      controller.architectureState().explanationPhase === "error" ||
-      Date.now() - start > 20000
-    )
-      throw new Error(
-        controller.architectureState().explanationError ??
-          "Installed inline explanation missing",
-      );
-    await new Promise((r) => setTimeout(r, 50));
+  if (live) {
+    const document = controller.coordinator.snapshots.current.report.coreData;
+    assert.ok(document, "Installed VSIX must use Core Data Live v1");
+    assert.equal(document.analysis.status, "violations");
+    assert.ok(controller.architectureState().liveDiagnoses?.groups.some((d) => d.resolution?.steps.length));
+    await vscode.workspace.getConfiguration("sillbeam").update("language", "de", vscode.ConfigurationTarget.Workspace);
+    while (controller.coordinator.snapshots.current?.report.coreData?.i18n.included_locales[0] !== "de") {
+      if (Date.now() - start > 20000) throw new Error("Installed Core language refresh failed");
+      await new Promise((r) => setTimeout(r, 50));
+    }
+  } else {
+    while (controller.architectureState().explanationPhase !== "ready") {
+      if (controller.architectureState().explanationPhase === "error" || Date.now() - start > 20000)
+        throw new Error(controller.architectureState().explanationError ?? "Installed inline explanation missing");
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    assert.ok(controller.architectureState().explanationText);
   }
-  assert.ok(controller.architectureState().explanationText);
-  await vscode.commands.executeCommand("sillbeam.runDoctor");
-  assert.ok(controller.doctor);
-  await vscode.commands.executeCommand("sillbeam.generateGraph");
-  assert.notEqual(controller.graphState, "Not loaded");
-  console.log(
-    "PASS: installed VSIX activated, analyzed real Core with inline explanations and ran Doctor / graph.",
-  );
-  controller.dispose();
 }

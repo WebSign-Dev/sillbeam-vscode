@@ -1,30 +1,54 @@
 import path from "node:path";
-import { existsSync, mkdirSync, writeFileSync, chmodSync, realpathSync } from "node:fs";
-import { runTests, downloadAndUnzipVSCode } from "@vscode/test-electron";
+import { copyFileSync, existsSync, mkdirSync, writeFileSync, readFileSync, mkdtempSync, rmSync, chmodSync, realpathSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { runTests, downloadAndUnzipVSCode, resolveCliArgsFromVSCodeExecutablePath } from "@vscode/test-electron";
+
 async function main() {
   const extensionDevelopmentPath = path.resolve(__dirname, "../../..");
   const fixtures = path.join(extensionDevelopmentPath, ".test-workspace");
   const live = process.argv.includes("--live");
-  const liveWorkspace = process.env.SILLBEAM_LIVE_WORKSPACE;
-  if (live && !liveWorkspace)
-    throw new Error("Set SILLBEAM_LIVE_WORKSPACE to a disposable Core v0.4.x test application.");
-  const workspace = live && liveWorkspace ? realpathSync(liveWorkspace) : fixtures;
-  if (live && !workspace.startsWith(realpathSync(fixtures) + path.sep))
+  const multiRoot = process.argv.includes("--multi-root");
+  const liveWorkspace = process.env.SILLBEAM_LIVE_WORKSPACE ?? path.join(fixtures, "core-v0.4-release");
+  if (live && !existsSync(liveWorkspace))
+    throw new Error("Run npm run fixture:live to prepare the pinned Core v0.4.x fixture.");
+  const workspace = live ? realpathSync(liveWorkspace) : fixtures;
+  const relative = path.relative(realpathSync(fixtures), workspace);
+  if (live && (!relative || relative === ".." || relative.startsWith(".." + path.sep) || path.isAbsolute(relative)))
     throw new Error("Place the disposable Live application inside .test-workspace.");
   if (!existsSync(path.join(workspace, live ? "vendor/autoload.php" : "backend/vendor/autoload.php")))
     throw new Error(live ? "Install Composer dependencies in the Live fixture." : "Run npm run fixture before integration tests.");
-  mkdirSync(path.join(workspace, ".vscode"), { recursive: true });
-  writeFileSync(
-    path.join(workspace, ".vscode/settings.json"),
-    JSON.stringify({
-      "sillbeam.applicationRoot": live ? "." : "backend",
-      ...(live ? { "git.openRepositoryInParentFolders": "never", "workbench.startupEditor": "none" } : {}),
-      "sillbeam.debounceMs": 150,
-      "sillbeam.automatic": true,
-    }),
-  );
+  const workspaceConfig = {
+    "sillbeam.applicationRoot": live ? "." : "backend",
+    ...(live ? { "git.openRepositoryInParentFolders": "never", "workbench.startupEditor": "none" } : {}),
+    "sillbeam.debounceMs": 150,
+    "sillbeam.automatic": true,
+  };
+  let workspaceFile = workspace;
+  let folderSettings: string | undefined;
+  let previousSettings: Buffer | undefined;
+  if (multiRoot) {
+    workspaceFile = path.join(fixtures, "multi-root.code-workspace");
+    writeFileSync(workspaceFile, JSON.stringify({
+      folders: [{ path: "backend" }, { path: "app" }],
+      settings: {
+        "sillbeam.automatic": false,
+        "git.openRepositoryInParentFolders": "never",
+      },
+    }));
+    const configDirectory = path.join(fixtures, "backend", ".vscode");
+    mkdirSync(configDirectory, { recursive: true });
+    folderSettings = path.join(configDirectory, "settings.json");
+    if (existsSync(folderSettings)) previousSettings = readFileSync(folderSettings);
+    writeFileSync(folderSettings, JSON.stringify({ "sillbeam.applicationRoot": "missing-application" }));
+  } else {
+    mkdirSync(path.join(workspace, ".vscode"), { recursive: true });
+    writeFileSync(path.join(workspace, ".vscode/settings.json"), JSON.stringify(workspaceConfig));
+  }
   let executable = process.env.VSCODE_EXECUTABLE_PATH;
   const installed = process.argv.includes("--installed");
+  const profiles = path.join(extensionDevelopmentPath, ".vscode-test");
+  mkdirSync(profiles, { recursive: true });
+  const profile = mkdtempSync(path.join(profiles, installed ? ".vsix-" : ".host-"));
   const architecture = process.argv.includes("--architecture");
   const architectureVisual = process.argv.includes("--architecture-visual");
   const architectureOutput = process.argv.includes("--architecture-output");
@@ -34,16 +58,7 @@ async function main() {
   const testLocale =
     process.argv.find((a) => a.startsWith("--locale="))?.slice(9) ??
     process.env.SILLBEAM_TEST_LOCALE;
-  const userData = path.join(
-    fixtures,
-    live
-      ? ".vscode-live-" + (testLocale ?? "en")
-      : architectureVisual
-        ? ".vscode-visual-" + (testLocale ?? "en")
-        : restricted
-          ? ".vscode-untrusted"
-          : ".vscode-user",
-  );
+  const userData = path.join(profile, "user");
   if (restricted) {
     mkdirSync(path.join(userData, "User"), { recursive: true });
     writeFileSync(
@@ -57,7 +72,7 @@ async function main() {
   }
   if (restricted) {
     const real = executable ?? (await downloadAndUnzipVSCode("1.144.0"));
-    const wrapper = path.join(workspace, "restricted-vscode.sh");
+    const wrapper = path.join(profile, "restricted-vscode.sh");
     const quoted = "'" + real.replaceAll("'", "'\"'\"'") + "'";
     writeFileSync(
       wrapper,
@@ -68,36 +83,44 @@ async function main() {
     chmodSync(wrapper, 0o700);
     executable = wrapper;
   }
-  await runTests({
+  const extensions = installed ? path.join(profile, ".install-extensions") : path.join(fixtures, ".extensions");
+  const options = {
     extensionDevelopmentPath: installed
       ? path.join(extensionDevelopmentPath, "test/install-harness")
       : extensionDevelopmentPath,
     extensionTestsPath: path.resolve(
       __dirname,
-      live
+      installed
+        ? "installed.js"
+        : live
         ? "core-live.js"
-        : architectureVisual
+          : multiRoot
+            ? "multi-root.js"
+          : architectureVisual
           ? "architecture-visual.js"
           : architectureOutput
             ? "architecture-output.js"
             : architecture
               ? "architecture.js"
-              : installed
-                ? "installed.js"
-                : restricted
-                  ? "trust.js"
-                  : "suite.js",
+              : restricted
+                ? "trust.js"
+                : "suite.js",
     ),
     ...(executable
       ? { vscodeExecutablePath: executable }
       : { version: "1.144.0" }),
-    extensionTestsEnv: { SILLBEAM_TEST_LOCALE: testLocale ?? "en" },
+    extensionTestsEnv: {
+      SILLBEAM_TEST_LOCALE: testLocale ?? "en",
+      SILLBEAM_INSTALLED_LIVE: live ? "1" : "0",
+      SILLBEAM_TEST_USER_DATA: userData,
+    },
     launchArgs: [
-      workspace,
+      workspaceFile,
+      "--new-window",
       "--no-sandbox",
       "--disable-gpu",
       "--locale=" + (testLocale ?? "en"),
-      ...((process.env.SILLBEAM_VISUAL_QA === "1" || architectureVisual || live) &&
+      ...((process.env.SILLBEAM_VISUAL_QA === "1" || architectureVisual || (live && !installed)) &&
       !restricted
         ? [
             "--remote-debugging-port=9239",
@@ -108,10 +131,49 @@ async function main() {
       "--skip-welcome",
       "--skip-release-notes",
       "--user-data-dir=" + userData,
-      "--extensions-dir=" +
-        path.join(fixtures, installed ? ".install-extensions" : ".extensions"),
+      "--extensions-dir=" + extensions,
     ],
-  });
+  };
+  try {
+    const languagePacks = process.env.SILLBEAM_TEST_LANGUAGE_PACKS;
+    if (languagePacks) {
+      mkdirSync(userData, { recursive: true });
+      copyFileSync(languagePacks, path.join(userData, "languagepacks.json"));
+    }
+    if (!installed) {
+      await runTests(options);
+      return;
+    }
+    const vsCode = executable ?? await downloadAndUnzipVSCode("1.144.0");
+    const [cli] = resolveCliArgsFromVSCodeExecutablePath(vsCode, { reuseMachineInstall: true });
+    const cliRun = (...args: string[]) => {
+      const windows = process.platform === "win32";
+      const cliArgs = ["--user-data-dir", userData, "--extensions-dir", extensions, ...args];
+      if (windows) cliArgs.unshift(path.join(path.dirname(vsCode), "resources/app/out/cli.js"));
+      const r = spawnSync(windows ? vsCode : cli, cliArgs, {
+        encoding: "utf8",
+        ...(windows ? { env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" } } : {}),
+      });
+      if (r.error || r.status !== 0) throw r.error ?? new Error(r.stderr || r.stdout);
+      return r.stdout;
+    };
+    const { version } = JSON.parse(readFileSync(path.join(extensionDevelopmentPath, "package.json"), "utf8"));
+    const id = "websign-dev.sillbeam-for-vs-code";
+    console.log(cliRun("--install-extension", path.join(extensionDevelopmentPath, `sillbeam-for-vs-code-${version}.vsix`)));
+    try {
+      await runTests({ ...options, vscodeExecutablePath: vsCode });
+    } finally {
+      console.log(cliRun("--uninstall-extension", id));
+      if (cliRun("--list-extensions").toLowerCase().includes(id))
+        throw new Error("Sillbeam remained installed in the isolated profile");
+    }
+  } finally {
+    if (folderSettings) {
+      if (previousSettings) writeFileSync(folderSettings, previousSettings);
+      else rmSync(folderSettings, { force: true });
+    }
+    rmSync(profile, { recursive: true, force: true, maxRetries: 3 });
+  }
 }
 main().catch((e) => {
   console.error(e);

@@ -25,6 +25,7 @@ export function runProcess(
     let bytes = 0;
     let failure: Error | undefined;
     let killTimer: NodeJS.Timeout | undefined;
+    let closed = false;
     const child = spawn(executable, [...args], {
       cwd,
       shell: false,
@@ -45,7 +46,13 @@ export function runProcess(
       if (failure) return;
       failure = new Error(message);
       kill();
-      killTimer = setTimeout(() => kill(true), 300);
+      if (process.platform !== "win32" && child.pid) {
+        killTimer = setTimeout(() => {
+          killTimer = undefined;
+          kill(true);
+          if (closed) reject(failure);
+        }, 300);
+      }
     }
     const cancel = () => stop("Process cancelled");
     signal.addEventListener("abort", cancel, { once: true });
@@ -66,9 +73,19 @@ export function runProcess(
       failure = e;
     });
     child.on("close", (code) => {
+      closed = true;
       clearTimeout(timer);
-      if (killTimer) clearTimeout(killTimer);
       signal.removeEventListener("abort", cancel);
+      if (killTimer && child.pid) {
+        // A descendant may outlive the group leader and its output streams.
+        try {
+          process.kill(-child.pid, 0);
+          return;
+        } catch (error) {
+          if ((error as NodeJS.ErrnoException).code !== "ESRCH") return;
+          clearTimeout(killTimer);
+        }
+      }
       if (failure) reject(failure);
       else if (code === null)
         reject(new Error("Process terminated without exit code"));

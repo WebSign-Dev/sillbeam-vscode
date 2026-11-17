@@ -15,7 +15,7 @@ import {
   inside,
 } from "./core/CoreDetector";
 import { CoreCliClient } from "./core/CoreCliClient";
-import { runArchitectureCheck, usesLiveDiagnostics } from "./core/CoreData";
+import { coreTranslation, runArchitectureCheck, usesLiveDiagnostics } from "./core/CoreData";
 import { AnalysisCoordinator } from "./analysis/AnalysisCoordinator";
 import { DoctorReport, parseDoctor } from "./analysis/ReportParser";
 import { Snapshot } from "./analysis/SnapshotStore";
@@ -260,6 +260,7 @@ export class SillbeamController implements vscode.Disposable {
     this.notice = t("Looking for Sillbeam applications…");
     this.refresh();
     if (!vscode.workspace.isTrusted) {
+      this.watchEnvironment();
       this.notice = t("Trust this workspace before running Core.");
       this.refresh();
       return;
@@ -268,41 +269,38 @@ export class SillbeamController implements vscode.Disposable {
       vscode.workspace.workspaceFolders?.filter(
         (f) => f.uri.scheme === "file",
       ) ?? [];
-    const configured = folders
-      .map((f) => ({ folder: f, root: this.settingsFor(f.uri).applicationRoot }))
-      .filter((x) => x.root);
-    let applications: Application[] = [];
-    let issues: string[] = [];
-    if (configured.length && !forcePick) {
-      for (const item of configured) {
-        const candidate = path.resolve(item.folder.uri.fsPath, item.root);
-        const folder = await realpath(item.folder.uri.fsPath);
-        const canonical = await realpath(candidate).catch(() => candidate);
-        if (!inside(folder, canonical)) {
-          issues.push(
-            t("Configured application root must be inside a workspace folder."),
-          );
-          continue;
-        }
-        const d = await detectCore(canonical);
-        if (d.application) applications.push(d.application);
-        else issues.push(d.reason ?? "");
+    const configured: Application[] = [];
+    const issues: string[] = [];
+    const searchRoots: string[] = [];
+    for (const { uri } of folders) {
+      if (controller.signal.aborted) return;
+      const root = this.settingsFor(uri).applicationRoot;
+      if (!root) {
+        searchRoots.push(uri.fsPath);
+        continue;
       }
-    } else {
-      const result = await discoverApplications(
-        folders.map((f) => f.uri.fsPath),
-        controller.signal,
-      );
-      applications = result.applications;
-      issues = result.issues;
+      const folder = await realpath(uri.fsPath).catch(() => undefined);
+      const candidate = path.resolve(uri.fsPath, root);
+      const canonical = await realpath(candidate).catch(() => candidate);
+      if (!folder || !inside(folder, canonical)) {
+        issues.push(t("Configured application root must be inside a workspace folder."));
+        continue;
+      }
+      const result = await detectCore(canonical);
+      if (result.application) configured.push(result.application);
+      else if (result.reason) issues.push(result.reason);
     }
+    const discovered = await discoverApplications(searchRoots, controller.signal);
+    issues.push(...discovered.issues);
     if (
       this.disposed ||
       request !== this.resolving ||
       controller.signal.aborted
     )
       return;
-    applications = [...new Map(applications.map((a) => [a.root, a])).values()];
+    const applications = [...new Map(
+      [...configured, ...discovered.applications].map((a) => [a.root, a]),
+    ).values()];
     let app: Application | undefined;
     const previous =
       this.context.workspaceState.get<string>("activeApplication");
@@ -330,6 +328,7 @@ export class SillbeamController implements vscode.Disposable {
     )
       return;
     this.coordinator.setApplication(app);
+    this.watchEnvironment();
     this.notice = app
       ? t("Ready")
       : issues.join("\n") ||
@@ -365,7 +364,7 @@ export class SillbeamController implements vscode.Disposable {
     if (
       changed &&
       vscode.workspace.textDocuments.some(
-        (d) => d.uri.toString() === uri.toString(),
+        (d) => d.uri.toString() === uri.toString() && !d.isDirty,
       )
     )
       return;
@@ -439,7 +438,6 @@ export class SillbeamController implements vscode.Disposable {
   }
   private changed(diagnosticsOnly = false): void {
     if (this.disposed) return;
-    this.watchEnvironment();
     const snapshot = this.coordinator.snapshots.current;
     if (!snapshot) {
       this.rendered = undefined;
@@ -507,11 +505,10 @@ export class SillbeamController implements vscode.Disposable {
     }
   }
   private reportStatus(s: Snapshot): string {
-    return !s.report.complete
-      ? t("Incomplete analysis")
-      : s.report.valid
-        ? t("Architecture valid")
-        : t("Architecture violations");
+    if (!s.report.complete) return t("Incomplete analysis");
+    if (s.report.coreData?.errors.some(({ code }) => code === "export.path_unavailable"))
+      return s.report.valid ? t("Architecture valid at last check") : t("Architecture violations at last check");
+    return s.report.valid ? t("Architecture valid") : t("Architecture violations");
   }
   architectureState(): ArchitectureViewState {
     const app = this.coordinator.application,
@@ -562,6 +559,20 @@ export class SillbeamController implements vscode.Disposable {
         analysis: coreData.analysis,
         export: coreData.export,
         completeness: coreData.completeness,
+        pathsUnavailable: coreData.errors.some(({ code }) => code === "export.path_unavailable"),
+        exportIssues: coreData.errors.map(({ translations, domain, code }) => {
+          const domains = {
+            architecture: t("Architecture"),
+            diagnostics: t("Core diagnoses"),
+            references: t("References"),
+            graph: t("Graph"),
+            source_inventory: t("Source inventory"),
+            doctor: t("Doctor"),
+            export: t("Export"),
+          };
+          const message = coreTranslation(translations, coreData.i18n.included_locales[0]);
+          return t("{0}: {1}", domains[domain], message?.message ?? code);
+        }),
       } : undefined,
       explanationState: this.originalState,
       explanationPhase: this.originalPhase,
@@ -749,8 +760,12 @@ export class SillbeamController implements vscode.Disposable {
     const document = await vscode.workspace.openTextDocument(
       vscode.Uri.file(loc.file),
     );
-    if (this.coordinator.snapshots.current !== s || loc.line >= document.lineCount)
+    if (this.coordinator.snapshots.current !== s) return;
+    if (document.isDirty) {
+      void vscode.window.showInformationMessage(t("Save the document and run Check again to open this location."));
       return;
+    }
+    if (loc.line >= document.lineCount) return;
     await vscode.window.showTextDocument(document, {
       selection: document.lineAt(loc.line).range,
     });
@@ -980,7 +995,7 @@ export class SillbeamController implements vscode.Disposable {
           signal,
         );
         if (![0, 1, 2].includes(r.exitCode))
-          throw new Error(r.stderr || `Exit ${r.exitCode}`);
+          throw new Error(t("Core module inspection failed (exit {0}).", r.exitCode));
         return r.stdout;
       },
     );

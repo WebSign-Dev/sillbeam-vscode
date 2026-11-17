@@ -34,18 +34,23 @@
     "lint": "eslint src test",
     "test": "npm run compile && npm run test:unit && npm run test:integration && npm run test:architecture && npm run test:trust",
     "test:unit": "node scripts/unit.mjs",
-    "test:integration": "node dist/test/integration/run.js",
+    "test:integration": "node dist/test/integration/run.js && node dist/test/integration/run.js --multi-root",
     "vscode:prepublish": "npm run compile",
     "package": "vsce package --no-dependencies",
+    "verify:vsix": "php scripts/verify-vsix.php",
     "fixture": "node scripts/prepare-fixture.mjs",
+    "fixture:live": "node scripts/prepare-live-fixture.mjs",
     "test:trust": "node dist/test/integration/run.js --untrusted",
     "test:architecture": "node dist/test/integration/run.js --architecture-output",
     "test:live": "node dist/test/integration/run.js --live",
+    "test:vsix": "npm run verify:vsix && node dist/test/integration/run.js --installed && node dist/test/integration/run.js --installed --live",
+    "test:release": "npm run lint && npm test && npm run test:live && npm run package && npm run test:vsix",
     "test:visual": "node dist/test/integration/run.js --architecture-visual"
   },
   "dependencies": {
     "ajv": "^8.17.1",
-    "ajv-formats": "^3.0.1"
+    "ajv-formats": "^3.0.1",
+    "saxes": "6.0.0"
   },
   "devDependencies": {
     "typescript": "^5.9.3",
@@ -54,10 +59,18 @@
     "@types/mocha": "^10.0.0",
     "mocha": "^11.0.0",
     "eslint": "^9.0.0",
-    "typescript-eslint": "^8.0.0",
+    "typescript-eslint": "^8.73.0",
     "@vscode/test-electron": "^2.5.2",
     "@vscode/vsce": "^3.6.0",
     "esbuild": "^0.25.0"
+  },
+  "overrides": {
+    "glob@>=9 <14.0.2": "14.0.6",
+    "minimatch@>=7 <11.0.1": "11.0.9",
+    "mocha": {
+      "diff": "8.0.4",
+      "serialize-javascript": "7.1.4"
+    }
   },
   "contributes": {
     "commands": [

@@ -28,8 +28,8 @@ export function registerReviewTests(
   root: string,
 ): void {
   describe("Review fixes with real Core processes", () => {
-    const state = path.join(root, "review-gates");
-    const proxy = path.join(root, "review-php");
+    const state = path.join(process.env.SILLBEAM_TEST_USER_DATA!, "review-gates");
+    const proxy = path.join(state, "review-php");
     const appRoot = path.join(root, "backend");
     const config = () => vscode.workspace.getConfiguration("sillbeam");
     const c = () => get();
@@ -67,8 +67,8 @@ export function registerReviewTests(
         return (
           await readdir(
             path.join(
-              root,
-              ".vscode-user/User/globalStorage/websign-dev.sillbeam-for-vs-code",
+              process.env.SILLBEAM_TEST_USER_DATA!,
+              "User/globalStorage/websign-dev.sillbeam-for-vs-code",
             ),
           )
         ).filter((x) => x.startsWith("graph-"));
@@ -90,7 +90,7 @@ while (state/('before-'+kind)).exists(): time.sleep(.01)
 r=subprocess.run(['php']+args,capture_output=True)
 if kind=='graph' and r.returncode in (0,1,2):
  p=pathlib.Path(next(a.split('=',1)[1] for a in args if a.startswith('--output=')))
- p.write_text('<svg><script>bad()</script></svg>' if (state/'invalid-graph').exists() else p.read_text().replace('</svg>',f'<title>request {os.getpid()}</title></svg>'))
+ p.write_text('<svg xmlns="http://www.w3.org/2000/svg"><g></svg>' if (state/'invalid-graph').exists() else p.read_text().replace('</svg>',f'<title>request {os.getpid()}</title></svg>'))
 (state/('ready-'+kind)).write_text(str(os.getpid()))
 while (state/('after-'+kind)).exists(): time.sleep(.01)
 if (state/('exit-'+kind)).exists(): sys.exit(int((state/('exit-'+kind)).read_text()))
@@ -242,13 +242,18 @@ sys.stdout.buffer.write(r.stdout);sys.stderr.buffer.write(r.stderr);sys.exit(r.r
     });
     it("changed saved evidence cannot publish text; restored identical bytes can load again", async () => {
       const file = path.join(appRoot, ".env.review.local");
+      const controller = c();
+      const sourceChanged = controller["sourceChanged"];
+      // Exercise the post-process fingerprint even if the host delivers a file event.
+      controller["sourceChanged"] = (uri, changed) => {
+        if (uri.fsPath !== file) sourceChanged.call(controller, uri, changed);
+      };
       try {
         await writeFile(file, "REVIEW_PRIVATE_VALUE=original");
-        await pause(100);
         await gate("after-text");
         await release("ready-text");
         await fresh(false);
-        const hash = c().coordinator.snapshots.current!.sourceFingerprint;
+        const snapshot = controller.coordinator.snapshots.current!;
         const loading = c().showDiagnostics(false);
         await until(async () => {
           try {
@@ -259,19 +264,16 @@ sys.stdout.buffer.write(r.stdout);sys.stderr.buffer.write(r.stderr);sys.exit(r.r
           }
         }, "text finished Core");
         await writeFile(file, "REVIEW_PRIVATE_VALUE=changed");
-        await until(
-          () => !c().coordinator.snapshots.current,
-          "env invalidates",
-        );
+        assert.equal(controller.coordinator.snapshots.current, snapshot);
         await release("after-text");
         await loading;
+        assert.equal(controller.coordinator.snapshots.current, undefined);
         assert.notEqual(c().originalState, "Loaded");
         await writeFile(file, "REVIEW_PRIVATE_VALUE=original");
-        await pause(100);
         await fresh();
         assert.equal(
           c().coordinator.snapshots.current!.sourceFingerprint,
-          hash,
+          snapshot.sourceFingerprint,
         );
         await c().showDiagnostics(false);
         assert.equal(c().originalState, "Loaded");
@@ -284,6 +286,7 @@ sys.stdout.buffer.write(r.stdout);sys.stderr.buffer.write(r.stderr);sys.exit(r.r
         await release("after-text");
         await rm(file, { force: true });
         await pause(300);
+        controller["sourceChanged"] = sourceChanged;
       }
     });
     it("Core text exit must agree with the JSON snapshot", async () => {
@@ -338,6 +341,14 @@ sys.stdout.buffer.write(r.stdout);sys.stderr.buffer.write(r.stderr);sys.exit(r.r
             () => !c().coordinator.snapshots.current,
             name + " invalidates",
           );
+          if (name === ".env") {
+            await fresh();
+            await writeFile(file, "REVIEW_PRIVATE_VALUE=updated");
+            await until(
+              () => !c().coordinator.snapshots.current,
+              "updating an existing closed .env invalidates",
+            );
+          }
         } finally {
           await rm(file, { force: true });
           await pause(80);

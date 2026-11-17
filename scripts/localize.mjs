@@ -1,5 +1,18 @@
 import fs from "node:fs";
 const de = {
+  "Architecture valid at last check": "Architektur bei letzter Prüfung gültig",
+  "Architecture violations at last check": "Architekturverstöße bei letzter Prüfung",
+  "Some source paths could not be verified. Run Check again after changing those sources.":
+    "Einige Quellpfade konnten nicht verifiziert werden. Nach Änderungen dort erneut prüfen.",
+  "Save the document and run Check again to open this location.":
+    "Dokument speichern und erneut prüfen, um diese Fundstelle zu öffnen.",
+  "Core module inspection failed (exit {0}).": "Core-Modulinspektion fehlgeschlagen (Exit {0}).",
+  References: "Referenzen",
+  "Source inventory": "Quellinventar",
+  Graph: "Graph",
+  Doctor: "Doctor",
+  Export: "Export",
+  "{0}: {1}": "{0}: {1}",
   "Partial Core export. Counts reflect available evidence.": "Unvollständiger Core-Export. Die Zahlen geben den verfügbaren Stand wieder.",
   "Core diagnoses": "Core-Diagnosen",
   "No Core diagnoses": "Keine Core-Diagnosen",

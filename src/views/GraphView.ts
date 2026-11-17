@@ -1,3 +1,5 @@
+import { SaxesParser } from "saxes";
+
 export function graphExit(code: number): void {
   if (code === 3)
     throw new Error("Core graph usage or module selection failed (3)");
@@ -7,11 +9,7 @@ export function graphExit(code: number): void {
 }
 /** Core SVG is rendered in an image context, never inserted into the webview DOM. */
 export function validateSvg(svg: string): void {
-  if (
-    Buffer.byteLength(svg) > 16 * 1024 * 1024 ||
-    !/<svg(?:\s|>)/i.test(svg) ||
-    !/<\/svg\s*>\s*$/.test(svg)
-  )
+  if (Buffer.byteLength(svg) > 16 * 1024 * 1024)
     throw new Error("Invalid SVG document");
   if (
     /<!DOCTYPE|<!ENTITY|<\?|<\s*(?:script|foreignObject|iframe|object|embed|image|audio|video)\b|\bon\w+\s*=|@import|(?:href|src)\s*=\s*["'](?!#)|url\s*\(\s*(?!["']?#)|javascript:|data:/i.test(
@@ -19,6 +17,16 @@ export function validateSvg(svg: string): void {
     )
   )
     throw new Error("SVG contains active or external content");
+  const parser = new SaxesParser({ xmlns: true });
+  let rootSeen = false;
+  parser.on("opentag", ({ local, uri }) => {
+    if (rootSeen) return;
+    if (local !== "svg" || uri !== "http://www.w3.org/2000/svg")
+      throw new Error("Invalid SVG document");
+    rootSeen = true;
+  });
+  parser.on("error", () => { throw new Error("Invalid SVG document"); });
+  parser.write(svg).close();
 }
 export function graphHtml(svg: string): string {
   validateSvg(svg);

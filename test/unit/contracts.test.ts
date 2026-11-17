@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, writeFile, symlink } from "node:fs/promises";
+import { mkdtemp, mkdir, writeFile, symlink, readFile, realpath, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import {
@@ -15,6 +15,7 @@ import {
 import { runProcess } from "../../src/core/CoreCliClient";
 import { SnapshotStore } from "../../src/analysis/SnapshotStore";
 import { resolveApplicationFile, resolveLocation } from "../../src/diagnostics/LocationResolver";
+import { setTimeout as pause } from "node:timers/promises";
 const report = {
   schema_version: 1,
   status: "valid",
@@ -112,7 +113,7 @@ async function app(root: string, vendor = "vendor", version = "v0.3.0") {
   );
 }
 test("bounded recursive multi-root discovery with custom vendor and ignored dirs", async () => {
-  const root = await mkdtemp(path.join(os.tmpdir(), "sillbeam-discovery-"));
+  const root = await realpath(await mkdtemp(path.join(os.tmpdir(), "sillbeam-discovery-")));
   for (const name of ["root", "backend", "app", "apps/deep/api", "other"])
     await app(path.join(root, name), name === "app" ? "deps" : "vendor");
   await app(path.join(root, "node_modules/ignored"));
@@ -136,7 +137,7 @@ test("bounded recursive multi-root discovery with custom vendor and ignored dirs
   );
   await app(path.join(root, "old"), "vendor", "v0.2.0");
   assert.match((await detectCore(path.join(root, "old"))).reason!, /0.3.0/);
-  await symlink(root, path.join(root, "cycle"));
+  await symlink(root, path.join(root, "cycle"), process.platform === "win32" ? "junction" : "dir");
   assert.equal((await discoverApplications([root])).applications.length, 5);
 });
 test("locations verify canonical paths, reject escapes and preserve 1-based lines", async () => {
@@ -153,12 +154,15 @@ test("locations verify canonical paths, reject escapes and preserve 1-based line
   assert.equal(await resolveApplicationFile(root, "missing.php"), undefined);
   assert.equal(await resolveApplicationFile(root, "."), undefined);
   assert.equal(await resolveApplicationFile(root, "a.php"), (await resolveLocation(root, { file: "a.php", line: 1 }))?.file);
-  await symlink("/etc/passwd", path.join(root, "escape.php"));
-  assert.equal(await resolveApplicationFile(root, "escape.php"), undefined);
-  assert.equal(
-    await resolveLocation(root, { file: "escape.php", line: 1 }),
-    undefined,
-  );
+  const outside = await mkdtemp(path.join(os.tmpdir(), "sillbeam-outside-"));
+  try {
+    await writeFile(path.join(outside, "external.php"), "outside");
+    await symlink(outside, path.join(root, "escape"), process.platform === "win32" ? "junction" : "dir");
+    assert.equal(await resolveApplicationFile(root, "escape/external.php"), undefined);
+    assert.equal(await resolveLocation(root, { file: "escape/external.php", line: 1 }), undefined);
+  } finally {
+    await rm(outside, { recursive: true, force: true });
+  }
   assert.equal(
     await resolveLocation(root, { file: "../outside.php", line: 1 }),
     undefined,
@@ -205,6 +209,59 @@ test("process runner accepts exit 1, bounds output, times out and cancels real p
     ),
     /output limit/,
   );
+});
+test("POSIX cancellation cleans up subprocesses after the group leader closes", {
+  skip: process.platform === "win32",
+  timeout: 6000,
+}, async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "sillbeam-cancel-"));
+  const signal = new AbortController();
+  const subprocess = path.join(root, "worker.cjs");
+  const leader = path.join(root, "leader.cjs");
+  try {
+    await writeFile(subprocess, `
+      const fs = require("node:fs");
+      process.on("SIGTERM", () => {
+        fs.writeFileSync("terminated", "signal received");
+        setTimeout(() => fs.writeFileSync("survived", "worker still active"), 600);
+      });
+      setTimeout(() => {}, 2000);
+      fs.writeFileSync("ready", "worker started");
+    `);
+    await writeFile(leader, `
+      require("node:child_process").spawn(process.execPath, [process.argv[2]], { stdio: "ignore" });
+      setTimeout(() => {}, 3000);
+    `);
+    const run = runProcess(process.execPath, [leader, subprocess], root, 3500, signal.signal);
+    const rejected = assert.rejects(run, /Process cancelled/);
+    const ready = path.join(root, "ready");
+    for (let attempts = 0; attempts < 100; attempts++) {
+      if (await readFile(ready).catch(() => undefined)) break;
+      await pause(20);
+    }
+    assert.ok(await readFile(ready));
+    signal.abort();
+    await rejected;
+    assert.ok(await readFile(path.join(root, "terminated")));
+    await pause(750);
+    await assert.rejects(readFile(path.join(root, "survived")), { code: "ENOENT" });
+  } finally {
+    signal.abort();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+test("PHP receives a working directory and arguments with spaces without a shell", async () => {
+  const root = await realpath(await mkdtemp(path.join(os.tmpdir(), "sillbeam path ")));
+  try {
+    const argument = "source file.php";
+    const result = await runProcess("php", ["-r", "echo json_encode([getcwd(), $argv[1]]);", "--", argument],
+      root, 5000, new AbortController().signal);
+    const [workingDirectory, value] = JSON.parse(result.stdout);
+    assert.equal(path.relative(root, workingDirectory), "");
+    assert.equal(value, argument);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 });
 test("snapshot generation rejects obsolete reports and clears current data", () => {
   const store = new SnapshotStore();

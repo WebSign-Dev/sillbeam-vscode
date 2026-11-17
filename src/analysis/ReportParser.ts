@@ -37,11 +37,18 @@ export interface DoctorReport {
 const ajv = new Ajv2020({ allErrors: true, strict: false });
 const architecture = ajv.compile(architectureSchema);
 const doctor = ajv.compile(doctorSchema);
+function parseJson(text: string, label: string, exitCode: number): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new Error(`Invalid Core ${label} JSON (exit ${exitCode})`);
+  }
+}
 export function parseArchitecture(
   text: string,
   exitCode: number,
 ): ArchitectureReport {
-  const value: unknown = JSON.parse(text);
+  const value = parseJson(text, "Architecture", exitCode);
   if (!architecture(value))
     throw new Error(
       `Invalid architecture schema: ${ajv.errorsText(architecture.errors)}`,
@@ -58,7 +65,7 @@ export function parseArchitecture(
   return r;
 }
 export function parseDoctor(text: string, exitCode: number): DoctorReport {
-  const value: unknown = JSON.parse(text);
+  const value = parseJson(text, "Doctor", exitCode);
   if (!doctor(value))
     throw new Error(`Invalid Doctor schema: ${ajv.errorsText(doctor.errors)}`);
   const r = value as unknown as DoctorReport;

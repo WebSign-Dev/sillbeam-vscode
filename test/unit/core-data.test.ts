@@ -42,7 +42,9 @@ test("Live distinguishes the architecture verdict from export completeness", () 
     summary: { ...example.summary, finding_count: 0, diagnosis_count: 0 },
   };
   assert.equal(parseCoreLive(result(0, valid), "de").valid, true);
-  assert.throws(() => parseCoreLive(result(4, valid, "export failed"), "de"), /exit 4.*export failed/i);
+  assert.throws(() => parseCoreLive(result(4, valid, "PRIVATE_TEST_VALUE"), "de"), {
+    message: "Core Live failed (exit 4)",
+  });
 });
 
 test("Live rejects schema violations in sections outside the legacy projection", () => {
@@ -73,7 +75,7 @@ test("the development branch uses advertised Live support and never falls back",
   await assert.rejects(runArchitectureCheck("dev-dev-v0.4.x", "de-DE", async (args) => {
     commands.push([...args]);
     return commands.length === 1 ? result(0, capabilities) : result(4, undefined, "API failed");
-  }), /API failed/);
+  }), { message: "Core Live failed (exit 4)" });
   assert.deepEqual(commands, [
     ["sillbeam:api:capabilities", "--format=json"],
     ["sillbeam:api", "--profile=live", "--locale=de", "--schema-version=1"],
@@ -105,6 +107,24 @@ test("API candidates stop on missing or malformed capabilities", async () => {
       return response;
     }), error);
   }
+});
+
+test("CLI failures keep stdout and stderr out of application errors", async () => {
+  const output = {
+    stdout: "PRIVATE_STDOUT_VALUE",
+    stderr: "PRIVATE_STDERR_VALUE",
+    exitCode: 1,
+    durationMs: 1,
+  };
+  await assert.rejects(runArchitectureCheck("v0.3.0", "en", async () => output), {
+    message: "Invalid Core Architecture JSON (exit 1)",
+  });
+  assert.throws(() => selectLiveLocale(output, "en"), {
+    message: "Core capabilities failed (exit 1)",
+  });
+  assert.throws(() => parseCoreLive(output, "en"), {
+    message: "Invalid Core Live JSON (exit 1)",
+  });
 });
 
 test("a Core impact repeated as a caution is shown once and missing locations stay unlinked", () => {
@@ -176,7 +196,7 @@ test("auto follows the editor, de and en override it, and unsupported locales us
       if (args[0] === "sillbeam:api:capabilities") return result(0, capabilities);
       assert.ok(args.includes(`--locale=${expected}`));
       return result(4, undefined, "end of probe");
-    }), /end of probe/);
+    }), { message: "Core Live failed (exit 4)" });
   }
 });
 

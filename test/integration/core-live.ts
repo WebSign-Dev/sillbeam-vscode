@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import * as vscode from "vscode";
+import { CoreCliClient } from "../../src/core/CoreCliClient";
 import type { SillbeamController } from "../../src/extension";
 import { ElectronCdp } from "./electron-cdp";
 
@@ -32,6 +33,12 @@ export async function run(): Promise<void> {
     assert.equal(ui, process.env.SILLBEAM_TEST_LOCALE);
     await until(() => locale() === ui, "Initial Live v1 snapshot using auto");
     const app = controller.coordinator.application!;
+    const invalidRequest = await new CoreCliClient("php", 10000).run(
+      app, ["sillbeam:api", "--profile=live", "--locale=zz", "--schema-version=1"],
+      new AbortController().signal,
+    );
+    assert.equal(invalidRequest.exitCode, 4);
+    assert.equal(invalidRequest.stdout.trim(), "");
     assert.equal(live()!.analysis.status, "violations");
     assert.equal(live()!.export.status, "complete");
     await setLanguage(other);
@@ -54,7 +61,7 @@ export async function run(): Promise<void> {
       "Array.from(document.querySelectorAll('.part.sidebar .pane-header')).slice(1).filter(e=>e.getAttribute('aria-expanded')==='true').forEach(e=>e.click())",
       page,
     );
-    const evidence = path.resolve(__dirname, "../../../artifacts/final-v0.1.0");
+    const evidence = path.resolve(__dirname, "../../../artifacts/core-live");
     await mkdir(evidence, { recursive: true });
     await until(() => live() && controller.architectureState().liveDiagnoses?.openableFiles.length, "Verified Live files");
     const data = live()!;
@@ -94,16 +101,26 @@ export async function run(): Promise<void> {
       [400, "Default Light Modern", "light-normal"],
     ] as const) {
       await vscode.workspace.getConfiguration("workbench").update("colorTheme", theme, vscode.ConfigurationTarget.Global);
-      const bounds = await cdp.evaluate<{ left: number; right: number; y: number }>(
-        "(()=>{const r=document.querySelector('.part.sidebar').getBoundingClientRect();return{left:r.left,right:r.right,y:r.top+100}})()", page,
-      );
-      const from = bounds.right + 2, to = bounds.left + width + 2, y = bounds.y;
-      await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: from, y }, page);
-      await cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", x: from, y, button: "left", clickCount: 1 }, page);
-      await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: to, y, button: "left", buttons: 1 }, page);
-      await cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: to, y, button: "left", clickCount: 1 }, page);
-      await until(async () => Math.abs((await inspect()).width - width) < 30, "Sidebar resized");
+      await pause(600);
+      for (let attempt = 0; attempt < 3 && Math.abs((await inspect()).width - width) >= 30; attempt++) {
+        const { from, left, y } = await cdp.evaluate<{ from: number; left: number; y: number }>(
+          `(() => {
+            const r = document.querySelector('.part.sidebar').getBoundingClientRect();
+            const y = r.top + 100;
+            const x = [0, 1, -1, 2, -2, 3, -3].map(offset => r.right + offset)
+              .find(point => document.elementFromPoint(point, y)?.closest('.monaco-sash.vertical'));
+            return { from: x ?? r.right + 2, left: r.left, y };
+          })()`, page,
+        );
+        const to = left + width + 2;
+        await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: from, y }, page);
+        await cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", x: from, y, button: "left", buttons: 1, clickCount: 1 }, page);
+        await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: to, y, button: "left", buttons: 1 }, page);
+        await cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: to, y, button: "left", clickCount: 1 }, page);
+        await pause(600);
+      }
       const observed = await inspect();
+      assert.ok(Math.abs(observed.width - width) < 30, `Sidebar width for ${theme}: expected ${width}, observed ${observed.width}`);
       assert.equal(observed.run, german ? "Architektur prüfen" : "Run Check");
       assert.ok(observed.scroll <= observed.width);
       assert.deepEqual(observed.cards, expected.map((card) => ({ ...card, open: false })));
@@ -111,7 +128,6 @@ export async function run(): Promise<void> {
       const screenshot = await cdp.send("Page.captureScreenshot", { format: "png" }, page);
       await writeFile(path.join(evidence, `live-${ui}-${name}.png`), Buffer.from(String(screenshot.data), "base64"));
     }
-
     const index = data.diagnostics.findings.findIndex((finding) => finding.location?.path.endsWith("Consumer.php"));
     assert.ok(index >= 0);
     const finding = data.diagnostics.findings[index];
@@ -148,16 +164,117 @@ export async function run(): Promise<void> {
     controller.architectureView.refresh();
 
     const saved = await readFile(uri.fsPath);
+    const settingsFile = path.join(app.root, "config/packages/sillbeam.yaml");
+    const savedSettings = await readFile(settingsFile);
+    const consolePath = path.join(app.root, "bin/console");
+    const savedConsole = await readFile(consolePath, "utf8");
+    const external = await mkdtemp(path.join(path.dirname(app.root), "external-modules-"));
+    const varDir = path.join(app.root, "var");
+    const mode = path.join(varDir, "audit-live-mode");
+    const started = path.join(varDir, "audit-live-started");
+    const check = () => vscode.commands.executeCommand("sillbeam.runCheck");
     try {
       await writeFile(uri.fsPath, "<?php class {");
-      await controller.runCheck();
+      await check();
       await until(() => live()?.analysis.status === "unavailable", "Incomplete Live analysis after a syntax error");
       assert.notEqual(live()!.export.status, "complete");
       await until(() => evaluate("document.getElementById('live-diagnoses').textContent.includes(document.getElementById('live-diagnoses').dataset.partial)"), "Partial export notice");
-    } finally {
+      await writeFile(uri.fsPath, "<?php namespace App\\Module\\A; final class Consumer {}\n");
+      await writeFile(settingsFile, "sillbeam: {}\n");
+      await check();
+      await until(() => live()?.analysis.status === "valid" && live()?.export.status === "complete", "Valid Live architecture");
+      await until(() => evaluate("document.getElementById('live-diagnoses').textContent.includes(document.getElementById('live-diagnoses').dataset.empty)"), "Empty diagnoses");
+
+      await writeFile(settingsFile, "sillbeam: { audit_unknown: true }\n");
+      await check();
+      await until(() => live()?.errors.some((e) => e.code === "export.analysis_unavailable"), "Unavailable export with structured Core error");
+      const message = live()!.errors[0].translations[ui].message;
+      await until(() => evaluate(`document.getElementById('live-diagnoses').textContent.includes(${JSON.stringify(message)})`), "Localized structured Core error");
+
+      const moduleA = path.join(external, "A");
+      const moduleB = path.join(external, "B");
+      await mkdir(moduleA);
+      await mkdir(moduleB);
+      for (const [letter, folder] of [["A", moduleA], ["B", moduleB]]) {
+        await writeFile(path.join(folder, `${letter}Module.php`), `<?php namespace AuditExternal\\Module\\${letter};
+#[\\Sillbeam\\Core\\Module\\Attribute\\SillbeamModule]
+final class ${letter}Module {}
+`);
+      }
+      await writeFile(path.join(moduleB, "Target.php"), "<?php namespace AuditExternal\\Module\\B; final class Target {}");
+      await writeFile(consolePath, savedConsole.replace(
+        "require dirname(__DIR__).'/vendor/autoload.php';",
+        `$loader = require dirname(__DIR__).'/vendor/autoload.php';
+$loader->addPsr4('AuditExternal\\\\Module\\\\', ${JSON.stringify(external.replaceAll("\\", "/"))}, true);`,
+      ));
+      await writeFile(settingsFile, JSON.stringify({ sillbeam: { discovery: {
+        excludes: ["Module/**"],
+        modules: [{ path: external, namespace: "AuditExternal\\Module" }],
+      } } }));
+      // The console change schedules a rediscovery in addition to the source check.
+      await pause(1000);
+      await check();
+      await until(() => live()?.analysis.status === "valid" && live()?.export.status === "partial", "Valid partial Live result outside app");
+      const lastCheck = german ? "bei letzter Prüfung" : "at last check";
+      assert.ok(controller.architectureState().status.includes(lastCheck));
+      const savedGeneration = snapshots.current!.generation;
+      await writeFile(path.join(moduleA, "Consumer.php"), "<?php namespace AuditExternal\\Module\\A; final class Consumer { public \\AuditExternal\\Module\\B\\Target $target; }");
+      await pause(300);
+      assert.equal(snapshots.current?.generation, savedGeneration);
+      assert.ok(controller.architectureState().liveDiagnoses?.pathsUnavailable);
+      await check();
+      await until(() => live()?.analysis.status === "violations" && live()?.export.status === "partial", "External edit changes explicitly refreshed verdict");
+      assert.ok(controller.architectureState().status.includes(lastCheck));
+      assert.ok(live()?.diagnostics.findings.every((f) => f.location === null));
+
       await writeFile(uri.fsPath, saved);
+      await writeFile(settingsFile, savedSettings);
+      await writeFile(consolePath, savedConsole.replace("<?php", `<?php
+$modeFile = dirname(__DIR__).'/var/audit-live-mode';
+if (in_array('sillbeam:api', $argv, true) && is_file($modeFile)) {
+    if (file_get_contents($modeFile) === 'fail') {
+        fwrite(STDERR, 'PRIVATE_TEST_VALUE');
+        exit(4);
     }
-    console.log(`PASS: real Live v1 in ${ui}, both resolution kinds, cautions, configuration, navigation, partial export and language changes.`);
+    file_put_contents(dirname(__DIR__).'/var/audit-live-started', 'ready');
+    sleep(30);
+}
+`));
+      await pause(1000);
+      await until(() => live()?.export.status === "complete", "Restored fixture before process failures");
+      await mkdir(varDir, { recursive: true });
+      await writeFile(mode, "fail");
+      await check();
+      await until(() => controller.coordinator.phase === "error", "Live CLI failure");
+      assert.match(controller.architectureState().detail ?? "", /exit 4/);
+      assert.ok(!controller.architectureState().detail?.includes("PRIVATE_TEST_VALUE"));
+      assert.equal(live(), undefined);
+      await writeFile(mode, "hold");
+      await check();
+      await until(async () => await readFile(started).catch(() => undefined), "Real PHP Live process started");
+      await vscode.commands.executeCommand("sillbeam.cancel");
+      assert.equal(controller.coordinator.phase, "cancelled");
+      await rm(mode);
+      await check();
+      await until(() => live()?.analysis.status === "violations", "New Core check after cancellation");
+
+      await vscode.commands.executeCommand("sillbeam.architecture.focus");
+      await cdp.send("Page.bringToFront", {}, page);
+      const beforeKeyboardCheck = snapshots.current!.generation;
+      assert.ok(await evaluate("document.getElementById('run').focus(); document.activeElement.id === 'run'"));
+      const space = { key: " ", code: "Space", windowsVirtualKeyCode: 32, nativeVirtualKeyCode: 32 };
+      await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", ...space, text: " " }, frame.session);
+      await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", ...space }, frame.session);
+      await until(() => (snapshots.current?.generation ?? 0) > beforeKeyboardCheck, "keyboard Run Check refreshed Live");
+    } finally {
+      await rm(mode, { force: true });
+      await rm(started, { force: true });
+      await writeFile(uri.fsPath, saved);
+      await writeFile(settingsFile, savedSettings);
+      await writeFile(consolePath, savedConsole);
+      await rm(external, { recursive: true, force: true });
+    }
+    console.log(`PASS: real Live v1 in ${ui}, keyboard, resolutions, cautions, navigation, validity, incomplete and external exports, CLI failure and cancellation.`);
   } finally {
     cdp?.close();
     controller.dispose();

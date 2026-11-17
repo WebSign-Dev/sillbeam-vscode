@@ -160,20 +160,35 @@ export async function run(): Promise<void> {
           controller.architectureState().findings,
           snapshot.report.findings.length,
         );
+        const editor = vscode.window.activeTextEditor!;
+        const dirtyEdit = new vscode.WorkspaceEdit();
+        dirtyEdit.insert(consumer, new vscode.Position(0, 0), "\n");
+        assert.ok(await vscode.workspace.applyEdit(dirtyEdit));
+        assert.ok(document.isDirty);
+        await controller.runCheck();
+        await until(() => !!controller.coordinator.snapshots.current?.report.findings.length, "check while editor is dirty");
+        const dirtySnapshot = controller.coordinator.snapshots.current!;
+        const dirtyIndex = dirtySnapshot.report.findings.findIndex((f) => f.rule === "code.undeclared_dependency");
+        editor.selection = new vscode.Selection(0, 0, 0, 0);
+        await controller.openLocation({ generation: dirtySnapshot.generation, index: dirtyIndex });
+        assert.equal(editor.selection.start.line, 0, "Do not use a disk line in dirty text");
+        assert.ok(!vscode.languages.getDiagnostics(consumer).some((d) => d.source === "Sillbeam"));
+        await writeFile(consumer.fsPath, original);
+        // Exercise change delivery even when VS Code coalesces the write with a prior editor save.
+        controller["sourceChanged"](consumer, true);
+        assert.equal(controller.coordinator.snapshots.current, undefined);
+        await until(() => controller.coordinator.snapshots.current?.report.status === "valid", "external write with dirty editor");
+        assert.ok(document.isDirty);
       } finally {
-        const edit = new vscode.WorkspaceEdit();
-        edit.replace(
-          consumer,
-          new vscode.Range(0, 0, document.lineCount, 0),
-          original,
-        );
-        await vscode.workspace.applyEdit(edit);
-        await document.save();
+        // Restore disk and reload the dirty buffer without overwriting an external edit through Save.
+        await writeFile(consumer.fsPath, original);
+        await vscode.window.showTextDocument(document);
+        await vscode.commands.executeCommand("workbench.action.files.revert");
+        assert.equal(document.isDirty, false);
+        await pause(400);
+        await controller.runCheck();
+        await until(() => controller.coordinator.snapshots.current?.report.valid === true, "corrected architecture");
       }
-      await until(
-        () => controller.coordinator.snapshots.current?.report.valid === true,
-        "corrected architecture",
-      );
       await until(
         () =>
           !vscode.languages
