@@ -241,6 +241,7 @@ if (in_array('sillbeam:api', $argv, true) && is_file($modeFile)) {
 }
 `));
       await pause(1000);
+      await check();
       await until(() => live()?.export.status === "complete", "Restored fixture before process failures");
       await mkdir(varDir, { recursive: true });
       await writeFile(mode, "fail");

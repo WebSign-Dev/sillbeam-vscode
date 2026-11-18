@@ -1,7 +1,8 @@
 import path from "node:path";
 import { copyFileSync, existsSync, mkdirSync, writeFileSync, readFileSync, mkdtempSync, rmSync, chmodSync, realpathSync } from "node:fs";
 import { spawnSync } from "node:child_process";
-import { runTests, downloadAndUnzipVSCode, resolveCliArgsFromVSCodeExecutablePath } from "@vscode/test-electron";
+import { runTests, downloadAndUnzipVSCode } from "@vscode/test-electron";
+import { resolveTestHostExecutable, vsCodeCliInvocation } from "./vscode-launch";
 
 async function main() {
   const extensionDevelopmentPath = path.resolve(__dirname, "../../..");
@@ -144,15 +145,14 @@ async function main() {
       await runTests(options);
       return;
     }
-    const vsCode = executable ?? await downloadAndUnzipVSCode("1.144.0");
-    const [cli] = resolveCliArgsFromVSCodeExecutablePath(vsCode, { reuseMachineInstall: true });
+    const vsCode = resolveTestHostExecutable(executable ?? await downloadAndUnzipVSCode("1.144.0"));
     const cliRun = (...args: string[]) => {
-      const windows = process.platform === "win32";
-      const cliArgs = ["--user-data-dir", userData, "--extensions-dir", extensions, ...args];
-      if (windows) cliArgs.unshift(path.join(path.dirname(vsCode), "resources/app/out/cli.js"));
-      const r = spawnSync(windows ? vsCode : cli, cliArgs, {
+      const invocation = vsCodeCliInvocation(vsCode, [
+        "--user-data-dir", userData, "--extensions-dir", extensions, ...args,
+      ]);
+      const r = spawnSync(invocation.command, invocation.args, {
         encoding: "utf8",
-        ...(windows ? { env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" } } : {}),
+        shell: invocation.shell,
       });
       if (r.error || r.status !== 0) throw r.error ?? new Error(r.stderr || r.stdout);
       return r.stdout;

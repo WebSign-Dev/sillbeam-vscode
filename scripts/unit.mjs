@@ -4,3 +4,4 @@ import "../dist/test/unit/core-data.test.js";
 import "../dist/test/unit/coordinator.test.js";
 import "../dist/test/unit/graph.test.js";
 import "../dist/test/unit/fingerprint.test.js";
+import "../dist/test/unit/vscode-launch.test.js";
