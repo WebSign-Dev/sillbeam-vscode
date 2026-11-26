@@ -8,6 +8,7 @@ import { isRelevantFile, excludedSourceDirectories } from "./SourceFiles";
 export async function fingerprint(
   app: Application,
   signal?: AbortSignal,
+  sourceDirectories?: Set<string>,
 ): Promise<string> {
   const hash = createHash("sha256");
   const queue = [app.root];
@@ -30,6 +31,7 @@ export async function fingerprint(
       } else if (entry.isFile() && isRelevantFile(app, file)) {
         if (++files > 100000)
           throw new Error("Source snapshot file limit exceeded");
+        sourceDirectories?.add(dir);
         const content = createHash("sha256");
         for await (const chunk of createReadStream(file, { signal }))
           content.update(chunk);

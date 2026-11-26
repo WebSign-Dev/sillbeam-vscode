@@ -3,7 +3,7 @@ import { registerReviewTests } from "./review";
 import * as vscode from "vscode";
 import assert from "node:assert/strict";
 import path from "node:path";
-import { writeFile, readFile, mkdir, rm, chmod } from "node:fs/promises";
+import { writeFile, readFile, mkdir, mkdtemp, rm, chmod } from "node:fs/promises";
 import Mocha from "mocha";
 import type { SillbeamController } from "../../src/extension";
 import { detectCore, discoverApplications } from "../../src/core/CoreDetector";
@@ -63,6 +63,65 @@ export async function run(): Promise<void> {
         path.join(root, "app"),
       ]);
       assert.equal(found.applications.length, 2);
+    });
+    it("invalidates findings when Explorer trashes a complete module folder", async () => {
+      const sourceDir = await mkdtemp(path.join(backend, "src/Module/Deletion"));
+      const unrelated = path.join(sourceDir, "Notes");
+      const source = vscode.Uri.file(path.join(sourceDir, "UsesTarget.php"));
+      const snapshots = controller.coordinator.snapshots;
+      const diagnostic = () => vscode.languages.getDiagnostics(source).some(d => d.source === "Sillbeam");
+      const explorer = vscode.workspace.getConfiguration("explorer");
+      const previous = explorer.inspect<boolean>("confirmDelete")?.workspaceValue;
+      const trash = async (file: string) => {
+        await vscode.commands.executeCommand("revealInExplorer", vscode.Uri.file(file));
+        await vscode.commands.executeCommand("moveFileToTrash");
+        await assert.rejects(readFile(file), { code: "ENOENT" });
+      };
+      const namespace = `App\\Module\\${path.basename(sourceDir)}`;
+      const writeModule = async () => {
+        await writeFile(path.join(sourceDir, "DeletionModule.php"),
+          `<?php namespace ${namespace}; #[\\Sillbeam\\Core\\Module\\Attribute\\SillbeamModule] final class DeletionModule {}`);
+        await writeFile(source.fsPath,
+          `<?php namespace ${namespace}; final class UsesTarget { public \\App\\Module\\B\\Target $target; }`);
+      };
+      try {
+        await explorer.update("confirmDelete", false, vscode.ConfigurationTarget.Workspace);
+        await mkdir(unrelated);
+        await writeFile(path.join(unrelated, "notes.txt"), "notes");
+        await writeModule();
+        await controller.runCheck();
+        await until(diagnostic, "finding in disposable source directory");
+        const before = snapshots.current;
+        await trash(unrelated);
+        await pause(1000);
+        assert.equal(snapshots.current, before, "deleting a directory containing only notes scheduled a check");
+
+        for (const target of [sourceDir, source.fsPath]) {
+          const prior = snapshots.current!;
+          let cleared = false;
+          const listener = controller.architectureView.onDidChange(() => {
+            if (!snapshots.current && !controller.diagnostics.locations.length && !diagnostic())
+              cleared = true;
+          });
+          try {
+            await trash(target);
+            await until(() => cleared, "folder or file deletion cleared snapshot, locations and Problems");
+            await until(() => (snapshots.current?.generation ?? 0) > prior.generation, "automatic reanalysis after deletion");
+            assert.ok(snapshots.current!.report.valid);
+            assert.equal(snapshots.current!.report.findings.length, 0);
+            if (target === sourceDir) {
+              await mkdir(sourceDir);
+              await writeModule();
+              await until(diagnostic, "restored finding before individual file deletion");
+            }
+          } finally {
+            listener.dispose();
+          }
+        }
+      } finally {
+        await rm(sourceDir, { recursive: true, force: true });
+        await explorer.update("confirmDelete", previous, vscode.ConfigurationTarget.Workspace);
+      }
     });
     it("save → real Core violation → Problems, hover, original explanations, navigation → correction", async () => {
       const document = await vscode.workspace.openTextDocument(consumer);
