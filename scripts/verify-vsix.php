@@ -11,10 +11,11 @@ function requireCondition(bool $condition, string $message): void
 
 try {
     $root = dirname(__DIR__);
-    $version = '0.1.0';
+    $localPackage = json_decode(file_get_contents("$root/package.json"), true, flags: JSON_THROW_ON_ERROR);
+    $version = $localPackage['version'];
     $publisher = 'WebSign-Dev';
     $name = 'sillbeam-for-vs-code';
-    $engine = '^1.144.0';
+    $engine = $localPackage['engines']['vscode'];
     $vsix = $argv[1] ?? "$root/$name-$version.vsix";
     $expected = [
         '[Content_Types].xml',
@@ -88,6 +89,23 @@ try {
         requireCondition($entries["extension/$file"] === file_get_contents("$root/$file"), "Packaged file differs from the build: $file");
     }
     requireCondition($entries['extension/LICENSE.txt'] === file_get_contents("$root/LICENSE"), 'Packaged license differs from LICENSE.');
+    $repository = preg_replace('/\.git$/', '', $localPackage['repository']['url']);
+    $readme = $entries['extension/readme.md'];
+    requireCondition(str_contains($readme, "$repository/raw/HEAD/resources/icon.png"), 'Packaged README logo is missing or points to the wrong repository.');
+    requireCondition(str_contains($readme, "$repository/blob/HEAD/docs/README.md"), 'Packaged README documentation link was not rewritten.');
+    requireCondition(str_contains($readme, "https://marketplace.visualstudio.com/items?itemName=$publisher.$name"), 'Packaged README Marketplace identity is missing.');
+    preg_match_all('/^\[([a-z-]+-shield)\]: (.+)$/m', file_get_contents("$root/README.md"), $badges, PREG_SET_ORDER);
+    foreach ($badges as $badge) {
+        requireCondition(str_contains($readme, $badge[0]), "Packaged README badge changed: {$badge[1]}");
+    }
+    foreach (['extension/readme.md', 'extension/changelog.md'] as $document) {
+        preg_match_all('/\]\(([^\s)]+)\)|(?:src|href)="([^"]+)"/', $entries[$document], $links, PREG_SET_ORDER);
+        foreach ($links as $link) {
+            $target = $link[1] !== '' ? $link[1] : $link[2];
+            requireCondition((bool) preg_match('/^(?:https?:\/\/|mailto:|#)/', $target), "Unrewritten documentation link in $document: $target");
+        }
+    }
+    requireCondition(str_contains($entries['extension/changelog.md'], "## $version"), 'Packaged changelog does not cover the manifest version.');
     $bundle = $entries['extension/dist/extension.js'];
     requireCondition(!str_contains($bundle, '//# sourceMappingURL='), 'Release bundle refers to a source map.');
     preg_match_all('~^// (?:[^\n]*/)?node_modules/((?:@[^/]+/)?[^/\n]+)/~m', $bundle, $matches);

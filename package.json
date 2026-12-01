@@ -48,8 +48,11 @@
     "test:vsix": "npm run verify:vsix && npm run test:vsix:legacy && npm run test:vsix:live",
     "test:vsix:legacy": "node dist/test/integration/run.js --installed",
     "test:vsix:live": "node dist/test/integration/run.js --installed --live",
-    "test:release": "npm run lint && npm test && npm run test:live && npm run package && npm run test:vsix",
-    "test:visual": "node dist/test/integration/run.js --architecture-visual"
+    "test:release": "npm run check:docs && npm run test:tooling && npm run lint && npm test && npm run test:live && npm run package && npm run test:package && npm run test:vsix",
+    "test:visual": "node dist/test/integration/run.js --architecture-visual",
+    "check:docs": "node scripts/check-docs.mjs",
+    "test:tooling": "node scripts/tooling.mjs",
+    "test:package": "node test/package/docs.test.mjs"
   },
   "dependencies": {
     "ajv": "^8.17.1",
@@ -57,16 +60,17 @@
     "saxes": "6.0.0"
   },
   "devDependencies": {
-    "typescript": "^5.9.3",
+    "@types/mocha": "^10.0.0",
     "@types/node": "^22.0.0",
     "@types/vscode": "1.144.0",
-    "@types/mocha": "^10.0.0",
-    "mocha": "^11.0.0",
-    "eslint": "^9.0.0",
-    "typescript-eslint": "^8.73.0",
     "@vscode/test-electron": "^2.5.2",
     "@vscode/vsce": "^3.6.0",
-    "esbuild": "^0.25.0"
+    "esbuild": "^0.25.0",
+    "eslint": "^9.0.0",
+    "markdown-it": "^14.3.3",
+    "mocha": "^11.0.0",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.73.0"
   },
   "overrides": {
     "glob@>=9 <14.0.2": "14.0.6",

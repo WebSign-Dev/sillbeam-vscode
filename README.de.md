@@ -13,7 +13,7 @@
 [![CI][ci-shield]][ci-url]
 [![VS Code][vscode-shield]](#voraussetzungen)
 [![PHP][php-shield]](#voraussetzungen)
-[![Lizenz][license-shield]](LICENSE)
+[![Lizenz][license-shield]][license-url]
 
 **Die Symfony-Architektur verstehen, direkt im Editor.**
 
@@ -116,6 +116,7 @@ Die weiterführende Dokumentation ist auf Englisch.
 </div>
 
 <!-- Navigation -->
+[license-url]: https://github.com/WebSign-Dev/sillbeam-vscode/blob/HEAD/LICENSE
 [marketplace-url]: https://marketplace.visualstudio.com/items?itemName=WebSign-Dev.sillbeam-for-vs-code
 [issues-url]: https://github.com/WebSign-Dev/sillbeam-vscode/issues
 [ci-url]: https://github.com/WebSign-Dev/sillbeam-vscode/actions/workflows/release-check.yml

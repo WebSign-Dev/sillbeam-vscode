@@ -10,9 +10,33 @@ permissions:
   contents: read
 
 jobs:
+  documentation:
+    name: Documentation and metadata
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check out the extension
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22.23.5"
+          cache: npm
+      - name: Install locked npm dependencies
+        run: npm ci --ignore-scripts --no-audit
+      - run: npm run check:docs
+      - run: npm run test:tooling
+      - run: npx --no-install eslint scripts
+      - name: Check external badge availability (informational)
+        continue-on-error: true
+        run: node scripts/check-badges.mjs
+
   extension:
     name: Release checks (${{ matrix.os }})
     timeout-minutes: 20
+    needs: documentation
     strategy:
       fail-fast: false
       matrix:
@@ -87,17 +111,155 @@ jobs:
       - name: Core v0.4.x Live integration in the VS Code host
         if: ${{ !cancelled() && runner.os == 'Linux' && steps.live_fixture.outcome == 'success' }}
         run: xvfb-run -a npm run test:live
-      - name: Build the VSIX
-        id: package
-        if: ${{ !cancelled() && steps.compile.outcome == 'success' }}
-        run: npm run package
-      - name: Verify VSIX manifest, file contents and licenses
-        id: verify_vsix
-        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
-        run: npm run verify:vsix
-      - name: Install, exercise and uninstall the VSIX with Core v0.3.0
-        if: ${{ !cancelled() && steps.verify_vsix.outcome == 'success' && steps.legacy_fixture.outcome == 'success' }}
+
+  package:
+    name: Build the shared VSIX
+    needs: [documentation, extension]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      sha256: ${{ steps.digest.outputs.sha256 }}
+    steps:
+      - name: Check out the extension
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22.23.5"
+          cache: npm
+      - name: Set up PHP and Composer
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: "8.5"
+          extensions: zip, simplexml
+          tools: composer:2.11.2
+          coverage: none
+      - name: Install locked npm dependencies
+        run: npm ci --ignore-scripts --no-audit
+      - run: npm run package
+      - run: npm run verify:vsix
+      - run: npm run test:package
+      - name: Record the verified artifact digest
+        id: digest
+        run: node scripts/vsix-digest.mjs --record
+      - name: Preserve the candidate for all platform tests
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: candidate-vsix
+          path: |
+            *.vsix
+            *.vsix.sha256
+          if-no-files-found: error
+          retention-days: 7
+
+  installed:
+    name: Shared VSIX acceptance (${{ matrix.os }})
+    needs: package
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025, macos-15]
+    steps:
+      - name: Check out the extension
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check out the audited Core v0.4.x revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: WebSign-Dev/sillbeam-core
+          ref: 522511fc4e68a6f163cca72a53c47f35cf3a493c
+          path: .vscode-test/core-source
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22.23.5"
+          cache: npm
+      - name: Set up PHP and Composer
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: "8.5"
+          extensions: zip, simplexml
+          tools: composer:2.11.2
+          coverage: none
+      - name: Install locked npm dependencies
+        run: npm ci --ignore-scripts --no-audit
+      - name: Compile the test harness (do not repackage)
+        id: compile
+        run: npm run compile
+      - name: Install Core v0.3.0 fixtures
+        id: legacy_fixture
+        if: success()
+        run: npm run fixture
+      - name: Install the Core v0.4.x Live fixture
+        id: live_fixture
+        if: success()
+        run: npm run fixture:live
+        env:
+          SILLBEAM_CORE_REPOSITORY: .vscode-test/core-source
+      - name: Download the exact candidate
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: candidate-vsix
+      - name: Verify the shared candidate digest
+        run: node scripts/vsix-digest.mjs --verify
+        env:
+          EXPECTED_VSIX_SHA256: ${{ needs.package.outputs.sha256 }}
+      - name: Install, exercise and uninstall with Core v0.3.0
         run: ${{ runner.os == 'Linux' && 'xvfb-run -a ' || '' }}npm run test:vsix:legacy
-      - name: Install, exercise and uninstall the VSIX with Core v0.4.x
-        if: ${{ !cancelled() && steps.verify_vsix.outcome == 'success' && steps.live_fixture.outcome == 'success' }}
+      - name: Install, exercise and uninstall with Core v0.4.x
         run: ${{ runner.os == 'Linux' && 'xvfb-run -a ' || '' }}npm run test:vsix:live
+
+  release:
+    name: Tag the verified main release
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [documentation, extension, package, installed]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    concurrency:
+      group: sillbeam-release-tag
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Check out the extension
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22.23.5"
+          cache: npm
+      - name: Download the tested release package
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: candidate-vsix
+      - name: Recheck the digest without rebuilding
+        run: node scripts/vsix-digest.mjs --verify
+        env:
+          EXPECTED_VSIX_SHA256: ${{ needs.package.outputs.sha256 }}
+      - name: Verify dev evidence before marking a release artifact
+        run: node scripts/tag-release.mjs --check
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Retain the tested release package
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-vsix-${{ github.sha }}
+          path: |
+            *.vsix
+            *.vsix.sha256
+          if-no-files-found: error
+          retention-days: 90
+      - name: Require successful dev CI and create the version tag
+        run: node scripts/tag-release.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}

@@ -13,7 +13,8 @@ export async function run(): Promise<void> {
     "Must use the installed package, not development sources",
   );
   assert.equal(ext.id.toLowerCase(), "websign-dev.sillbeam-for-vs-code");
-  assert.equal(ext.packageJSON.version, "0.1.0");
+  const manifest = JSON.parse(await readFile(path.resolve(__dirname, "../../../package.json"), "utf8"));
+  assert.equal(ext.packageJSON.version, manifest.version);
   const controller = await ext.activate();
   const application = controller.coordinator.application;
   assert.ok(application, "Installed extension must detect the Composer application");

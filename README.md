@@ -13,7 +13,7 @@
 [![CI][ci-shield]][ci-url]
 [![VS Code][vscode-shield]](#requirements)
 [![PHP][php-shield]](#requirements)
-[![License][license-shield]](LICENSE)
+[![License][license-shield]][license-url]
 
 **Understand your Symfony architecture without leaving the editor.**
 
@@ -114,6 +114,7 @@ The extension sends no telemetry, makes no network requests and uploads no sourc
 </div>
 
 <!-- Navigation -->
+[license-url]: https://github.com/WebSign-Dev/sillbeam-vscode/blob/HEAD/LICENSE
 [marketplace-url]: https://marketplace.visualstudio.com/items?itemName=WebSign-Dev.sillbeam-for-vs-code
 [issues-url]: https://github.com/WebSign-Dev/sillbeam-vscode/issues
 [ci-url]: https://github.com/WebSign-Dev/sillbeam-vscode/actions/workflows/release-check.yml

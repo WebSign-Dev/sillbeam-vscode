@@ -46,6 +46,9 @@ The Live script defaults to `../sillbeam-core`; set `SILLBEAM_CORE_REPOSITORY` t
 
 | Command | Scope |
 | --- | --- |
+| `npm run check:docs` | Local Markdown targets, README settings/defaults, manifest labels, runtime translations and lockfile consistency; no network |
+| `npm run test:tooling` | Negative tests for documentation, dev release evidence and artifact integrity |
+| `npm run test:package` | Reject damaged packaged logos and unrewritten documentation links; build a VSIX first |
 | `npm run lint` | ESLint for source and tests |
 | `npm run test:unit` | Unit contracts, process/path behavior, parsers, scheduling and graph safety; compile first |
 | `npm test` | Compile, unit, legacy and multi-root host integration, architecture output, Restricted Mode |
@@ -53,11 +56,25 @@ The Live script defaults to `../sillbeam-core`; set `SILLBEAM_CORE_REPOSITORY` t
 | `npm run test:visual` | Architecture view visual/interaction checks; compile and prepare legacy fixture first |
 | `node dist/test/integration/run.js --architecture` | Optional Architecture webview registration/state smoke check |
 | `npm run test:vsix` | Archive verification and installed-package legacy/Live smoke tests |
-| `npm run test:release` | Lint, `npm test`, Live acceptance, package, installed VSIX checks |
+| `npm run test:release` | Documentation/tooling checks, lint, `npm test`, Live acceptance, package and installed VSIX checks |
 
 Host tests use a real VS Code 1.144.0 download and isolated profiles. Linux desktop tests require a display; CI prefixes host commands with `xvfb-run -a`. Installed-package tests exercise installation, Core, Doctor, graph and removal in those isolated profiles.
 
-The [release workflow](../.github/workflows/release-check.yml) defines Ubuntu, Windows and macOS jobs. Linux runs the broader host/visual suites; all platforms build, run unit tests, inspect and exercise installed packages with both Core baselines when setup succeeds. A configured job is not evidence that the final revision passed it. The workflow does not publish the extension.
+## CI and release flow
+
+The [release workflow](../.github/workflows/release-check.yml) runs only for pushes to `dev`/`main` and pull requests targeting those branches. Version branches and tag pushes do not start CI.
+
+1. A fast documentation/metadata job runs `check:docs` and tooling regression tests without Core fixtures or required network-dependent link checks. Badge availability is checked separately in a non-blocking step.
+2. Ubuntu, Windows and macOS compile and run unit tests. Linux additionally runs the existing full host/visual suites, Workspace Trust, multi-root and both Core baselines. Runtime dependency audits remain required; the full development audit is informational.
+3. After all checks succeed, Ubuntu builds **one** VSIX, verifies its contents and packaged documentation, runs package regression tests and records SHA-256. The `candidate-vsix` artifact is retained for seven days.
+4. All three operating systems download that exact candidate, verify its digest against the build job output, and install/exercise/uninstall it against both Core baselines. Compiling the test harness does not rebuild the VSIX.
+5. Only a successful **push to `main`** reaches the release job. It verifies the digest again, requires successful `dev` push CI for the commit being merged, preserves the package and checksum as `release-vsix-<commit>` for 90 days, and creates `v<package.json version>` at the tested `main` commit. The VSIX is never rebuilt after acceptance. Only this final job has `contents: write`.
+
+The dev evidence must match the main commit itself (fast-forward) or the second parent of a normal two-parent merge. Use a merge or fast-forward preserving the tested dev SHA. Squash/rebase/cherry-pick merges without a matching dev CI commit fail the tag gate. The main tree can include merge resolutions; its complete fresh CI must still pass. Branch protection and review rules should require successful dev/main checks; the workflow does not change repository protection settings.
+
+Tag names come from a stable manifest version. Existing tags are never moved; bump the version and lockfile for another release. On subsequent main merges using an existing version, all checks still run but tag creation is skipped. Tag creation using `GITHUB_TOKEN` does not start another workflow. The retained artifact is the tested release candidate; no GitHub Release or Marketplace publication is created automatically. Download the matching artifact from the successful main run for an explicitly authorized publication.
+
+A configured workflow is not evidence that a revision passed hosted CI. Local checks cannot establish Windows/macOS acceptance or exercise GitHub token permissions and tag rules.
 
 ## Release review
 
