@@ -14,7 +14,7 @@
   ],
   "repository": {
     "type": "git",
-    "url": "https://github.com/WebSign-Dev/sillbeam-for-vs-code.git"
+    "url": "https://github.com/WebSign-Dev/sillbeam-vscode.git"
   },
   "main": "./dist/extension.js",
   "icon": "resources/icon.png",
@@ -289,5 +289,17 @@
         }
       ]
     }
-  }
+  },
+  "homepage": "https://www.sillbeam.dev/",
+  "bugs": {
+    "url": "https://github.com/WebSign-Dev/sillbeam-vscode/issues"
+  },
+  "keywords": [
+    "symfony",
+    "php",
+    "architecture",
+    "sillbeam",
+    "diagnostics",
+    "modules"
+  ]
 }

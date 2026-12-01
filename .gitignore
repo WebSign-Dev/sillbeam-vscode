@@ -4,3 +4,14 @@ dist/
 .test-workspace/
 .vscode-test/
 artifacts/
+
+# Local editor and operating-system files
+.idea/
+.DS_Store
+Thumbs.db
+npm-debug.log*
+
+# Local environment files
+.env
+.env.*
+!.env.example
