@@ -4,6 +4,8 @@
 
 ### Changed
 
+- Update artifact upload/download actions to Node.js 24 and refresh the development-only cross-spawn dependency to a patched version.
+
 - Add permanent documentation and packaging regression checks, one shared VSIX for cross-platform acceptance, and a main-only verified artifact stage requiring successful dev and main CI. Tags and releases remain manual.
 
 - Refresh the English and German READMEs with the Sillbeam logo, live Marketplace version/install and CI badges, compatibility/license badges, Marketplace installation and a shorter getting-started guide.
