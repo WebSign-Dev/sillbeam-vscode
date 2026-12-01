@@ -12,7 +12,8 @@ const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
 const api = (...args) => JSON.parse(execFileSync('gh', ['api', ...args], { encoding: 'utf8' }));
 if (git('rev-parse', 'HEAD') !== sha) throw new Error('Checkout differs from the tested workflow commit.');
 const revision = git('rev-list', '--parents', '-n', '1', 'HEAD');
-const pages = api('--paginate', '--slurp', `repos/${repository}/actions/workflows/release-check.yml/runs?branch=dev&event=push&status=success&per_page=100`);
+// Fetch all conclusions and validate success locally; the API success filter can omit recent runs.
+const pages = api('--paginate', '--slurp', `repos/${repository}/actions/workflows/release-check.yml/runs?branch=dev&event=push&per_page=100`);
 const evidence = requireDevRun(pages.flatMap(page => page.workflow_runs), devCandidates(revision), repository);
 console.log(`Successful dev evidence: run ${evidence.id}, commit ${evidence.head_sha}`);
 console.log('CI evidence verified. Tag and release creation remain manual.');

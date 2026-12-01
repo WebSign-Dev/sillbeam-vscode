@@ -6,7 +6,7 @@ import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 
 // The workflow tooling job runs on Ubuntu. A fake gh boundary prevents all network writes.
-test('main artifact evidence reads CI history without creating tags or releases', { skip: process.platform === 'win32' }, async t => {
+test('main evidence finds successful runs omitted by the API success filter without writing refs', { skip: process.platform === 'win32' }, async t => {
   const root = await mkdtemp(path.join(tmpdir(), 'sillbeam-release-readonly-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   const sha = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
@@ -16,6 +16,8 @@ const fs = require('node:fs');
 const args = process.argv.slice(2);
 fs.appendFileSync(process.env.TEST_GH_LOG, JSON.stringify(args) + '\\n');
 if (args.includes('POST') || args.includes('PATCH') || args.includes('DELETE')) process.exit(91);
+// Reproduce the observed GitHub response: the success filter omitted the current run.
+if (args.some(arg => arg.includes('status=success'))) { console.log(JSON.stringify([{workflow_runs:[]}])); process.exit(0); }
 console.log(JSON.stringify([{workflow_runs:[{id:123,head_sha:process.env.GITHUB_SHA,head_branch:'dev',event:'push',conclusion:'success',head_repository:{full_name:'WebSign-Dev/sillbeam-vscode'}}]}]));
 `, { mode: 0o755 });
   const result = spawnSync(process.execPath, ['scripts/check-release-evidence.mjs'], {

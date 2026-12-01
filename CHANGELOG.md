@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- Validate successful dev CI locally instead of relying on the GitHub API success filter, which could omit the matching run and block main artifact retention.
+
 ### Changed
 
 - Update artifact upload/download actions to Node.js 24 and refresh the development-only cross-spawn dependency to a patched version.
