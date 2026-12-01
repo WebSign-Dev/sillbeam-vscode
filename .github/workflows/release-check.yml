@@ -40,7 +40,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-2025, macos-15]
+        # dev is the integration gate; main repeats it and adds native platform checks.
+        os: ${{ fromJSON((github.ref == 'refs/heads/main' || github.base_ref == 'main') && '["ubuntu-24.04", "windows-2025", "macos-15"]' || '["ubuntu-24.04"]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - name: Check out the extension
@@ -105,8 +106,8 @@ jobs:
       - name: Restricted Mode blocks Core execution
         if: ${{ !cancelled() && runner.os == 'Linux' && steps.legacy_fixture.outcome == 'success' }}
         run: xvfb-run -a npm run test:trust
-      - name: Architecture view layout and editor interaction
-        if: ${{ !cancelled() && runner.os == 'Linux' && steps.legacy_fixture.outcome == 'success' }}
+      - name: Architecture view layout and editor interaction (main acceptance)
+        if: ${{ !cancelled() && runner.os == 'Linux' && steps.legacy_fixture.outcome == 'success' && (github.ref == 'refs/heads/main' || github.base_ref == 'main') }}
         run: xvfb-run -a npm run test:visual
       - name: Core v0.4.x Live integration in the VS Code host
         if: ${{ !cancelled() && runner.os == 'Linux' && steps.live_fixture.outcome == 'success' }}
@@ -114,6 +115,7 @@ jobs:
 
   package:
     name: Build the shared VSIX
+    if: github.ref == 'refs/heads/main' || github.base_ref == 'main'
     needs: [documentation, extension]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -215,17 +217,17 @@ jobs:
       - name: Install, exercise and uninstall with Core v0.4.x
         run: ${{ runner.os == 'Linux' && 'xvfb-run -a ' || '' }}npm run test:vsix:live
 
-  release:
-    name: Tag the verified main release
+  release_artifact:
+    name: Preserve the verified main artifact
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: [documentation, extension, package, installed]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     concurrency:
-      group: sillbeam-release-tag
+      group: sillbeam-main-artifact
       cancel-in-progress: false
     permissions:
-      contents: write
+      contents: read
       actions: read
     steps:
       - name: Check out the extension
@@ -247,7 +249,7 @@ jobs:
         env:
           EXPECTED_VSIX_SHA256: ${{ needs.package.outputs.sha256 }}
       - name: Verify dev evidence before marking a release artifact
-        run: node scripts/tag-release.mjs --check
+        run: node scripts/check-release-evidence.mjs
         env:
           GH_TOKEN: ${{ github.token }}
       - name: Retain the tested release package
@@ -259,7 +261,3 @@ jobs:
             *.vsix.sha256
           if-no-files-found: error
           retention-days: 90
-      - name: Require successful dev CI and create the version tag
-        run: node scripts/tag-release.mjs
-        env:
-          GH_TOKEN: ${{ github.token }}

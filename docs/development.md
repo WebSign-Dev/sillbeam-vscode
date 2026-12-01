@@ -64,17 +64,25 @@ Host tests use a real VS Code 1.144.0 download and isolated profiles. Linux desk
 
 The [release workflow](../.github/workflows/release-check.yml) runs only for pushes to `dev`/`main` and pull requests targeting those branches. Version branches and tag pushes do not start CI.
 
-1. A fast documentation/metadata job runs `check:docs` and tooling regression tests without Core fixtures or required network-dependent link checks. Badge availability is checked separately in a non-blocking step.
-2. Ubuntu, Windows and macOS compile and run unit tests. Linux additionally runs the existing full host/visual suites, Workspace Trust, multi-root and both Core baselines. Runtime dependency audits remain required; the full development audit is informational.
-3. After all checks succeed, Ubuntu builds **one** VSIX, verifies its contents and packaged documentation, runs package regression tests and records SHA-256. The `candidate-vsix` artifact is retained for seven days.
-4. All three operating systems download that exact candidate, verify its digest against the build job output, and install/exercise/uninstall it against both Core baselines. Compiling the test harness does not rebuild the VSIX.
-5. Only a successful **push to `main`** reaches the release job. It verifies the digest again, requires successful `dev` push CI for the commit being merged, preserves the package and checksum as `release-vsix-<commit>` for 90 days, and creates `v<package.json version>` at the tested `main` commit. The VSIX is never rebuilt after acceptance. Only this final job has `contents: write`.
+| Event | Required checks |
+| --- | --- |
+| Push to another branch | No automatic workflow |
+| Push to `dev`, or PR targeting `dev` | Documentation, translations, tooling, lint, dependency audit, build, unit tests and Linux Core integration, multi-root, explanations and Workspace Trust |
+| Push to `main`, or PR targeting `main` | Repeat the dev baseline, add Windows/macOS build and unit tests, Linux visual acceptance, and the shared VSIX build/verification plus installed-package tests on all three platforms |
+| Successful push to `main` | Also verify successful dev CI evidence and retain the tested VSIX/checksum for manual release |
+| Tag push | No automatic workflow or publication |
 
-The dev evidence must match the main commit itself (fast-forward) or the second parent of a normal two-parent merge. Use a merge or fast-forward preserving the tested dev SHA. Squash/rebase/cherry-pick merges without a matching dev CI commit fail the tag gate. The main tree can include merge resolutions; its complete fresh CI must still pass. Branch protection and review rules should require successful dev/main checks; the workflow does not change repository protection settings.
+A fast documentation/metadata job runs `check:docs` and tooling regression tests without Core fixtures or required network-dependent link checks. Badge availability is checked separately in a non-blocking step. Runtime dependency audits are required; the full development audit is informational.
 
-Tag names come from a stable manifest version. Existing tags are never moved; bump the version and lockfile for another release. On subsequent main merges using an existing version, all checks still run but tag creation is skipped. Tag creation using `GITHUB_TOKEN` does not start another workflow. The retained artifact is the tested release candidate; no GitHub Release or Marketplace publication is created automatically. Download the matching artifact from the successful main run for an explicitly authorized publication.
+The main stage builds **one** VSIX on Ubuntu after functional checks succeed, verifies packaged documentation, runs package regression tests and records SHA-256. All three operating systems download that exact `candidate-vsix` artifact (retained for seven days), verify its digest against the build job output, and install/exercise/uninstall it against both Core baselines. Compiling the test harness does not rebuild the VSIX.
 
-A configured workflow is not evidence that a revision passed hosted CI. Local checks cannot establish Windows/macOS acceptance or exercise GitHub token permissions and tag rules.
+Only a successful **push to `main`** reaches the final artifact job. It verifies the digest again, requires successful `dev` push CI for the commit being merged, and preserves the package and checksum as `release-vsix-<commit>` for 90 days. All jobs have read-only repository access. The CI creates no tags, releases or publications.
+
+The dev evidence must match the main commit itself (fast-forward) or the second parent of a normal two-parent merge. Use a merge or fast-forward preserving the tested dev SHA. Squash/rebase/cherry-pick merges without a matching dev CI commit fail the final artifact gate. The main tree can include merge resolutions; its complete fresh CI must still pass. Branch protection and review rules should require successful dev/main checks; the workflow does not change repository protection settings.
+
+Tag and release creation are **manual**. After successful dev and main CI, download the matching `release-vsix-<commit>` artifact from the main run. Create the intended version tag at that tested main commit, write the release description and attach the already tested VSIX and checksum. Do not rebuild the package for publication. Update the manifest version, lockfile, changelog and release notes before testing a new version. Existing tags must not be moved. No push to any branch automatically creates a tag, GitHub Release or Marketplace publication.
+
+A configured workflow is not evidence that a revision passed hosted CI. Local checks cannot establish Windows/macOS acceptance or exercise hosted artifact permissions or repository protection rules.
 
 ## Release review
 

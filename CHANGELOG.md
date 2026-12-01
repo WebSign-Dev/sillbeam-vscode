@@ -4,7 +4,7 @@
 
 ### Changed
 
-- Add permanent documentation and packaging regression checks, one shared VSIX for cross-platform acceptance, and a main-only version-tag gate requiring successful dev and main CI.
+- Add permanent documentation and packaging regression checks, one shared VSIX for cross-platform acceptance, and a main-only verified artifact stage requiring successful dev and main CI. Tags and releases remain manual.
 
 - Refresh the English and German READMEs with the Sillbeam logo, live Marketplace version/install and CI badges, compatibility/license badges, Marketplace installation and a shorter getting-started guide.
 - Consolidate user and contributor documentation; remove superseded development reports, plans and duplicate manifest/localization generators.
