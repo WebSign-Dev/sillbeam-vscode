@@ -46,7 +46,7 @@ In the Symfony example, **Billing** uses **Orders** without declaring it as a de
 
 ![After checking again, Sillbeam reports a valid architecture with zero findings across two modules](docs/media/03-architecture-valid.png)
 
-Try the example yourself with the [Playground quick start (German)](https://github.com/WebSign-Dev/sillbeam-core-playground#schnellstart).
+Try the example yourself with the [Playground quick start](https://github.com/WebSign-Dev/sillbeam-core-playground#quick-start).
 
 ## Install
 
