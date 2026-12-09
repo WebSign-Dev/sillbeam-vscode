@@ -38,9 +38,9 @@ Core liefert die Architekturregeln und Erklärungen. Die Erweiterung stellt sie 
 
 Im Symfony-Beispiel greift **Billing** auf **Orders** zu, ohne die Abhängigkeit zu deklarieren. Die Demo zeigt, wie Sillbeam in VS Code den Fehler meldet, auf `BillingModule.php` verweist und nach dem Eintragen der Abhängigkeit die Korrektur bestätigt.
 
-[VS-Code-Demo ansehen (MP4, 20 Sekunden, stumm)](docs/media/sillbeam-ide-demo.mp4)
+![VS Code meldet die fehlende Abhängigkeit von Billing und zeigt nach der Deklaration von Orders null Findings](docs/media/sillbeam-ide-demo.gif)
 
-![Sillbeam zeigt die fehlende Abhängigkeit von Billing zu Orders neben BillingModule.php](docs/media/diagnosis-preview.png)
+Probiere das Beispiel selbst mit dem [Playground-Schnellstart](https://github.com/WebSign-Dev/sillbeam-core-playground#schnellstart) aus.
 
 ## Installation
 

@@ -38,9 +38,9 @@ Core supplies the architecture rules and explanations. The extension presents th
 
 In the Symfony example, **Billing** uses **Orders** without declaring it as a dependency. See how Sillbeam reports the issue in VS Code, points to `BillingModule.php` and confirms the fix after the dependency is declared.
 
-[Watch the VS Code demo (MP4, 20 seconds, no audio)](docs/media/sillbeam-ide-demo.mp4)
+![VS Code shows the missing Billing dependency, then reports zero findings after Orders is declared](docs/media/sillbeam-ide-demo.gif)
 
-![Sillbeam shows the undeclared Billing dependency on Orders next to BillingModule.php](docs/media/diagnosis-preview.png)
+Try the example yourself with the [Playground quick start (German)](https://github.com/WebSign-Dev/sillbeam-core-playground#schnellstart).
 
 ## Install
 

@@ -5,6 +5,9 @@ dist/
 .vscode-test/
 artifacts/
 
+# Original demo recording kept locally
+/docs/media/sillbeam-ide-demo.mp4
+
 # Local editor and operating-system files
 .idea/
 .DS_Store
