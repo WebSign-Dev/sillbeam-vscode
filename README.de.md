@@ -40,6 +40,12 @@ Im Symfony-Beispiel greift **Billing** auf **Orders** zu, ohne die Abhängigkeit
 
 ![VS Code meldet die fehlende Abhängigkeit von Billing und zeigt nach der Deklaration von Orders null Findings](docs/media/sillbeam-ide-demo.gif)
 
+![Sillbeam meldet den Zugriff von Billing auf Orders ohne deklarierte Abhängigkeit und zeigt eine mögliche Lösung](docs/media/01-module-diagnosis.png)
+
+![OrdersModule ist in BillingModule.php als Abhängigkeit eingetragen und die Änderung wartet auf die Prüfung](docs/media/02-declare-dependency.png)
+
+![Nach der erneuten Prüfung meldet Sillbeam eine gültige Architektur mit null Befunden bei zwei Modulen](docs/media/03-architecture-valid.png)
+
 Probiere das Beispiel selbst mit dem [Playground-Schnellstart](https://github.com/WebSign-Dev/sillbeam-core-playground#schnellstart) aus.
 
 ## Installation

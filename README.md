@@ -40,6 +40,12 @@ In the Symfony example, **Billing** uses **Orders** without declaring it as a de
 
 ![VS Code shows the missing Billing dependency, then reports zero findings after Orders is declared](docs/media/sillbeam-ide-demo.gif)
 
+![Sillbeam reports that Billing uses Orders without declaring the dependency and shows a possible resolution](docs/media/01-module-diagnosis.png)
+
+![OrdersModule is declared as a dependency in BillingModule.php and the change is pending a check](docs/media/02-declare-dependency.png)
+
+![After checking again, Sillbeam reports a valid architecture with zero findings across two modules](docs/media/03-architecture-valid.png)
+
 Try the example yourself with the [Playground quick start (German)](https://github.com/WebSign-Dev/sillbeam-core-playground#schnellstart).
 
 ## Install
