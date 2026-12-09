@@ -1,4 +1,4 @@
-# Plugin architecture — v0.1.0
+# Plugin architecture — v0.1.1
 
 The extension is a presentation and execution adapter for the application's installed Core. Core owns domain rules, findings, diagnosis prose, resolutions and graph generation. The plugin owns host integration, scheduling, validation and presentation.
 

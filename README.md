@@ -59,7 +59,7 @@ code --install-extension WebSign-Dev.sillbeam-for-vs-code
 For a local build, see [development and packaging](docs/development.md). Install the resulting package through **Extensions → … → Install from VSIX…**, or run:
 
 ```sh
-code --install-extension sillbeam-for-vs-code-0.1.0.vsix
+code --install-extension sillbeam-for-vs-code-0.1.1.vsix
 ```
 
 ### Requirements
@@ -112,7 +112,7 @@ The extension sends no telemetry, makes no network requests and uploads no sourc
 | --- | --- |
 | [User guide and troubleshooting](docs/user-guide.md) | [Development, tests and packaging](docs/development.md) |
 | [Core documentation](https://docs.sillbeam.dev/) | [Extension architecture](docs/architecture.md) |
-| [Release notes](docs/releases/v0.1.0.md) · [Changelog](CHANGELOG.md) | [Core integration and schemas](docs/reference/README.md) |
+| [Release notes](docs/releases/v0.1.1.md) · [Changelog](CHANGELOG.md) | [Core integration and schemas](docs/reference/README.md) |
 | [Report an issue](https://github.com/WebSign-Dev/sillbeam-vscode/issues) | [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) |
 
 ## License

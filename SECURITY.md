@@ -2,7 +2,7 @@
 
 ## Scope and trust boundary
 
-Version 0.1.0 executes the selected application's local PHP/Symfony console and installed Core. Use trusted applications and dependencies only. Workspace Trust disables execution in Restricted Mode; virtual workspaces are unsupported. Trusting an application permits execution of its local code; process controls are not a PHP sandbox.
+The extension executes the selected application's local PHP/Symfony console and installed Core. Use trusted applications and dependencies only. Workspace Trust disables execution in Restricted Mode; virtual workspaces are unsupported. Trusting an application permits execution of its local code; process controls are not a PHP sandbox.
 
 The extension has no telemetry, source uploads or network requests. Executed application code may have its own behavior. Source fingerprints hash saved file contents, including environment files, without displaying environment values. Original Core explanations, inspection output and findings can contain project-specific details. Redact secrets before sharing any output.
 

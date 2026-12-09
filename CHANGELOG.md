@@ -1,6 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.1.1
+
+- Add an animated VS Code demo and three screenshots to the English and German READMEs. The demo shows how to diagnose and declare a missing Symfony module dependency, then verify the result.
+- Link both READMEs to the Sillbeam Core Playground quick start.
+
+[Release notes for v0.1.1](docs/releases/v0.1.1.md)
+
+## 0.1.0
 
 ### Fixed
 
@@ -15,7 +22,7 @@
 - Refresh the English and German READMEs with the Sillbeam logo, live Marketplace version/install and CI badges, compatibility/license badges, Marketplace installation and a shorter getting-started guide.
 - Consolidate user and contributor documentation; remove superseded development reports, plans and duplicate manifest/localization generators.
 
-## 0.1.0
+### Features
 
 - Discover Composer applications in trusted single-root and multi-root Symfony workspaces. Support custom vendor directories and explicit application selection.
 - Run cancellable checks on saved sources. Show findings in Problems, add Core context to hover and navigate to verified source locations.

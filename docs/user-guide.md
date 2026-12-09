@@ -1,4 +1,4 @@
-# User guide — v0.1.0
+# User guide — v0.1.1
 
 [Overview, installation and settings](../README.md) · [Core contracts](reference/core-integration.md)
 
