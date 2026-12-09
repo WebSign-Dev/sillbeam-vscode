@@ -34,6 +34,14 @@ Sillbeam bringt lokale Architekturprüfungen, konkrete Core-Erklärungen und Que
 
 Core liefert die Architekturregeln und Erklärungen. Die Erweiterung stellt sie dar und erzeugt keine eigenen Reparaturvorschläge oder automatischen Fixes.
 
+## Demo
+
+Im Symfony-Beispiel greift **Billing** auf **Orders** zu, ohne die Abhängigkeit zu deklarieren. Die Demo zeigt, wie Sillbeam in VS Code den Fehler meldet, auf `BillingModule.php` verweist und nach dem Eintragen der Abhängigkeit die Korrektur bestätigt.
+
+[VS-Code-Demo ansehen (MP4, 20 Sekunden, stumm)](docs/media/sillbeam-ide-demo.mp4)
+
+![Sillbeam zeigt die fehlende Abhängigkeit von Billing zu Orders neben BillingModule.php](docs/media/diagnosis-preview.png)
+
 ## Installation
 
 [Sillbeam for VS Code im Visual Studio Marketplace öffnen](https://marketplace.visualstudio.com/items?itemName=WebSign-Dev.sillbeam-for-vs-code) oder über die Erweiterungskennung installieren:

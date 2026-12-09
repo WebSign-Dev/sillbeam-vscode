@@ -34,6 +34,14 @@ Sillbeam brings local architecture checks, actionable Core explanations and sour
 
 Core supplies the architecture rules and explanations. The extension presents them without generating its own repair advice or applying automatic fixes.
 
+## Demo
+
+In the Symfony example, **Billing** uses **Orders** without declaring it as a dependency. See how Sillbeam reports the issue in VS Code, points to `BillingModule.php` and confirms the fix after the dependency is declared.
+
+[Watch the VS Code demo (MP4, 20 seconds, no audio)](docs/media/sillbeam-ide-demo.mp4)
+
+![Sillbeam shows the undeclared Billing dependency on Orders next to BillingModule.php](docs/media/diagnosis-preview.png)
+
 ## Install
 
 Open [Sillbeam for VS Code on the Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=WebSign-Dev.sillbeam-for-vs-code), or install by extension ID:
