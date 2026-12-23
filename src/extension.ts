@@ -58,6 +58,7 @@ export class SillbeamController implements vscode.Disposable {
   private graphAbort?: AbortController;
   private readonly graphWork = new Set<Promise<void>>();
   notice = t("Select a Sillbeam application");
+  private discoveryWarning?: string;
   private originalPhase: "idle" | "loading" | "ready" | "error" | "cancelled" =
     "idle";
   private originalError?: string;
@@ -179,7 +180,8 @@ export class SillbeamController implements vscode.Disposable {
         if (change === "reload") {
           void this.reload();
         } else if (change === "language" && app && usesLiveDiagnostics(app.version)) {
-          this.coordinator.request(0, "diagnostics");
+          if (this.config().automatic) this.coordinator.request(0, "diagnostics");
+          else this.coordinator.invalidate(true);
         }
       }),
     );
@@ -261,6 +263,7 @@ export class SillbeamController implements vscode.Disposable {
     this.coordinator.setApplication(undefined);
     this.doctor = undefined;
     this.clearGraph();
+    this.discoveryWarning = undefined;
     this.notice = t("Looking for Sillbeam applications…");
     this.refresh();
     if (!vscode.workspace.isTrusted) {
@@ -290,11 +293,11 @@ export class SillbeamController implements vscode.Disposable {
         issues.push(t("Configured application root must be inside a workspace folder."));
         continue;
       }
-      const result = await detectCore(canonical);
+      const result = await detectCore(canonical, t);
       if (result.application) configured.push(result.application);
-      else if (result.reason) issues.push(result.reason);
+      else if (result.reason) issues.push(`${candidate}: ${result.reason}`);
     }
-    const discovered = await discoverApplications(searchRoots, controller.signal);
+    const discovered = await discoverApplications(searchRoots, controller.signal, t);
     issues.push(...discovered.issues);
     if (
       this.disposed ||
@@ -305,25 +308,30 @@ export class SillbeamController implements vscode.Disposable {
     const applications = [...new Map(
       [...configured, ...discovered.applications].map((a) => [a.root, a]),
     ).values()];
-    let app: Application | undefined;
-    const previous =
-      this.context.workspaceState.get<string>("activeApplication");
-    if (!forcePick) app = applications.find((a) => a.root === previous);
-    if (app) {
-    } else if (applications.length === 1 && !forcePick) app = applications[0];
-    else if (applications.length) {
-      const prior =
-        this.context.workspaceState.get<string>("activeApplication");
-      const selected = await vscode.window.showQuickPick(
-        applications.map((a) => ({
-          label: path.basename(a.root),
-          description: a.root,
-          detail: `Core ${a.version}${a.root === prior ? " · " + t("Previously selected") : ""}`,
-          application: a,
-        })),
-        { title: t("Select a Sillbeam application"), ignoreFocusOut: true },
-      );
-      app = selected?.application;
+    const previousRoot = this.context.workspaceState.get<string>("activeApplication");
+    const previous = applications.find((application) => application.root === previousRoot);
+    let app = previous;
+    if (!forcePick && applications.length === 1) app = applications[0];
+    else if (applications.length && (forcePick || !previous)) {
+      const picker = new vscode.CancellationTokenSource();
+      const cancelPicker = () => picker.cancel();
+      controller.signal.addEventListener("abort", cancelPicker, { once: true });
+      try {
+        const selected = await vscode.window.showQuickPick(
+          applications.map((application) => ({
+            label: path.basename(application.root),
+            description: application.root,
+            detail: `Core ${application.version}${application === previous ? " · " + t("Previously selected") : ""}`,
+            application,
+          })),
+          { title: t("Select a Sillbeam application"), ignoreFocusOut: true },
+          picker.token,
+        );
+        app = selected?.application ?? previous;
+      } finally {
+        controller.signal.removeEventListener("abort", cancelPicker);
+        picker.dispose();
+      }
     }
     if (
       this.disposed ||
@@ -333,14 +341,14 @@ export class SillbeamController implements vscode.Disposable {
       return;
     this.coordinator.setApplication(app);
     this.watchEnvironment();
-    this.notice = app
-      ? t("Ready")
-      : issues.join("\n") ||
-        t(
-          "No installed Sillbeam Core found. Install Core in your Symfony application and reload.",
-        );
+    this.discoveryWarning = discovered.limits.join("\n") || undefined;
+    this.notice = app ? t("Ready")
+      : applications.length ? t("Select a Sillbeam application")
+      : issues.join("\n") || this.discoveryWarning ||
+        t("No installed Sillbeam Core found. Install Core in your Symfony application and reload.");
     if (app) {
       await this.context.workspaceState.update("activeApplication", app.root);
+      if (controller.signal.aborted) return;
       if (this.config().automatic) this.coordinator.request();
     }
     this.refresh();
@@ -474,7 +482,10 @@ export class SillbeamController implements vscode.Disposable {
     const snapshot = this.coordinator.snapshots.current;
     const label = snapshot ? this.reportStatus(snapshot) : this.phaseLabel();
     this.status.text = `$(shield) Sillbeam: ${label}`;
-    this.status.tooltip = this.coordinator.error ?? this.notice;
+    const statusDetail = this.coordinator.error ?? this.notice;
+    this.status.tooltip = [statusDetail,
+      this.discoveryWarning === statusDetail ? undefined : this.discoveryWarning,
+    ].filter(Boolean).join("\n");
     for (const [key, value] of Object.entries({
       hasApplication:
         !!this.coordinator.application && vscode.workspace.isTrusted,
@@ -591,7 +602,8 @@ export class SillbeamController implements vscode.Disposable {
       canRetryExplanation:
         !!snapshot &&
         (this.originalPhase === "error" || this.originalPhase === "cancelled"),
-      detail: this.coordinator.error ?? (!app ? this.notice : undefined),
+      detail: this.coordinator.error ?? (!app && this.notice !== this.discoveryWarning ? this.notice : undefined),
+      discoveryWarning: this.discoveryWarning,
     };
   }
   locationItems(): Item[] {

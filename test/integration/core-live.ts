@@ -22,6 +22,11 @@ export async function run(): Promise<void> {
   const config = vscode.workspace.getConfiguration("sillbeam");
   const setLanguage = (value: string) =>
     config.update("language", value, vscode.ConfigurationTarget.Workspace);
+  const setAutomatic = (value: boolean) =>
+    config.update("automatic", value, vscode.ConfigurationTarget.Workspace);
+  const starts = async (): Promise<string[][]> =>
+    (await readFile(process.env.SILLBEAM_TEST_CORE_START_LOG!, "utf8")).trim()
+      .split("\n").map((line) => JSON.parse(line));
   const snapshots = controller.coordinator.snapshots;
   const live = () => snapshots.current?.report.coreData;
   const locale = () => live()?.i18n.included_locales[0];
@@ -32,7 +37,7 @@ export async function run(): Promise<void> {
   try {
     assert.equal(ui, process.env.SILLBEAM_TEST_LOCALE);
     await until(() => locale() === ui, "Initial Live v1 snapshot using auto");
-    const app = controller.coordinator.application!;
+    let app = controller.coordinator.application!;
     const invalidRequest = await new CoreCliClient("php", 10000).run(
       app, ["sillbeam:api", "--profile=live", "--locale=zz", "--schema-version=1"],
       new AbortController().signal,
@@ -41,15 +46,39 @@ export async function run(): Promise<void> {
     assert.equal(invalidRequest.stdout.trim(), "");
     assert.equal(live()!.analysis.status, "violations");
     assert.equal(live()!.export.status, "complete");
+    const beforeAutomaticChange = (await starts()).length;
     await setLanguage(other);
     await until(() => locale() === other, "Live snapshot after explicit language change");
     assert.equal(controller.coordinator.application, app);
+    assert.deepEqual((await starts()).slice(beforeAutomaticChange).map(([command]) => command),
+      ["sillbeam:api:capabilities", "sillbeam:api"]);
     await controller.runCheck();
     await until(() => controller.coordinator.phase === "running", "Live check in progress");
     await setLanguage(ui);
     await until(() => locale() === ui, "Replacement Live snapshot after running check");
     assert.equal(controller.coordinator.application, app);
+
+    await setAutomatic(false);
+    await until(() => controller.coordinator.phase === "idle" &&
+      controller.coordinator.application?.root === app.root, "Application reloaded in manual mode");
+    app = controller.coordinator.application!;
+    await vscode.commands.executeCommand("sillbeam.runCheck");
+    await until(() => locale() === ui, "Manual Live snapshot before language change");
+    const beforeManualChange = (await starts()).length;
+    await setLanguage(other);
+    await until(() => controller.coordinator.phase === "stale", "Language change marked findings stale");
+    assert.equal(Boolean(snapshots.current), false);
+    assert.equal(controller.diagnostics.locations.length, 0);
+    await pause(500);
+    assert.equal((await starts()).length, beforeManualChange);
+    await vscode.commands.executeCommand("sillbeam.runCheck");
+    await until(() => locale() === other, "Manual Live check picks up the new language");
+    assert.deepEqual((await starts()).slice(beforeManualChange).map(([command]) => command),
+      ["sillbeam:api:capabilities", "sillbeam:api"]);
+    console.log("PASS: language change started 0 Core processes in manual mode and 2 in automatic mode (capabilities and Live).");
     await setLanguage("auto");
+    await setAutomatic(true);
+    await until(() => locale() === ui, "Automatic Live snapshot after restoring settings");
 
     await vscode.commands.executeCommand("sillbeam.architecture.focus");
     await pause(500);

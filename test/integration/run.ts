@@ -27,6 +27,8 @@ async function main() {
   let workspaceFile = workspace;
   let folderSettings: string | undefined;
   let previousSettings: Buffer | undefined;
+  let deepFixtureRoot: string | undefined;
+  let depthEight: string | undefined;
   if (multiRoot) {
     workspaceFile = path.join(fixtures, "multi-root.code-workspace");
     writeFileSync(workspaceFile, JSON.stringify({
@@ -41,6 +43,15 @@ async function main() {
     folderSettings = path.join(configDirectory, "settings.json");
     if (existsSync(folderSettings)) previousSettings = readFileSync(folderSettings);
     writeFileSync(folderSettings, JSON.stringify({ "sillbeam.applicationRoot": "missing-application" }));
+    deepFixtureRoot = mkdtempSync(path.join(fixtures, "backend", "discovery-"));
+    depthEight = path.join(deepFixtureRoot, "2", "3", "4", "5", "6", "7", "depth-eight");
+    for (const root of [depthEight, path.join(depthEight, "depth-nine")]) {
+      mkdirSync(path.join(root, "bin"), { recursive: true });
+      writeFileSync(path.join(root, "bin", "console"), "<?php exit(1);");
+      writeFileSync(path.join(root, "composer.json"), JSON.stringify({
+        config: { "vendor-dir": path.join(fixtures, "backend", "vendor") },
+      }));
+    }
   } else {
     mkdirSync(path.join(workspace, ".vscode"), { recursive: true });
     writeFileSync(path.join(workspace, ".vscode/settings.json"), JSON.stringify(workspaceConfig));
@@ -85,6 +96,11 @@ async function main() {
     executable = wrapper;
   }
   const extensions = installed ? path.join(profile, ".install-extensions") : path.join(fixtures, ".extensions");
+  const coreStartLog = path.join(profile, "core-starts.jsonl");
+  const countedConsole = restricted || (live && !installed)
+    ? path.join(workspace, live ? "bin/console" : "backend/bin/console")
+    : undefined;
+  let originalConsole: string | undefined;
   const options = {
     extensionDevelopmentPath: installed
       ? path.join(extensionDevelopmentPath, "test/install-harness")
@@ -114,6 +130,8 @@ async function main() {
       SILLBEAM_TEST_LOCALE: testLocale ?? "en",
       SILLBEAM_INSTALLED_LIVE: live ? "1" : "0",
       SILLBEAM_TEST_USER_DATA: userData,
+      SILLBEAM_TEST_CORE_START_LOG: coreStartLog,
+      SILLBEAM_TEST_DEPTH_EIGHT: depthEight ?? "",
     },
     launchArgs: [
       workspaceFile,
@@ -121,7 +139,7 @@ async function main() {
       "--no-sandbox",
       "--disable-gpu",
       "--locale=" + (testLocale ?? "en"),
-      ...((process.env.SILLBEAM_VISUAL_QA === "1" || architectureVisual || (live && !installed)) &&
+      ...((process.env.SILLBEAM_VISUAL_QA === "1" || architectureVisual || multiRoot || (live && !installed)) &&
       !restricted
         ? [
             "--remote-debugging-port=9239",
@@ -136,6 +154,13 @@ async function main() {
     ],
   };
   try {
+    if (countedConsole) {
+      originalConsole = readFileSync(countedConsole, "utf8");
+      writeFileSync(countedConsole, originalConsole.replace(
+        /^<\?php\r?\n/,
+        "<?php\nfile_put_contents(getenv('SILLBEAM_TEST_CORE_START_LOG'), json_encode(array_slice($argv, 1)).PHP_EOL, FILE_APPEND | LOCK_EX);\n",
+      ));
+    }
     const languagePacks = process.env.SILLBEAM_TEST_LANGUAGE_PACKS;
     if (languagePacks) {
       mkdirSync(userData, { recursive: true });
@@ -168,6 +193,9 @@ async function main() {
         throw new Error("Sillbeam remained installed in the isolated profile");
     }
   } finally {
+    if (countedConsole && originalConsole !== undefined)
+      writeFileSync(countedConsole, originalConsole);
+    if (deepFixtureRoot) rmSync(deepFixtureRoot, { recursive: true, force: true });
     if (folderSettings) {
       if (previousSettings) writeFileSync(folderSettings, previousSettings);
       else rmSync(folderSettings, { force: true });

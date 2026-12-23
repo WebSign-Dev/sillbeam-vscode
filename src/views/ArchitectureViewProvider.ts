@@ -30,6 +30,7 @@ export interface ArchitectureViewState {
   explanationError?: string;
   canRetryExplanation: boolean;
   detail?: string;
+  discoveryWarning?: string;
 }
 
 const commands = new Set([
@@ -198,6 +199,7 @@ body{overflow-y:auto;scrollbar-color:var(--vscode-scrollbarSlider-background) tr
 <div id="assessment" class="assessment" data-tone="neutral" role="status" aria-live="polite"><span id="status-symbol" class="status-symbol" aria-hidden="true">·</span><h1 id="status">${label("Loading")}</h1></div>
 <div class="metrics" aria-label="${label("Findings / Modules")}"><div class="metric"><strong id="findings">—</strong> <span id="findings-label" data-singular="${label("Finding")}" data-plural="${label("Findings")}">${label("Findings")}</span></div><span class="separator" aria-hidden="true">·</span><div class="metric"><strong id="modules">—</strong> <span id="modules-label" data-singular="${label("Module")}" data-plural="${label("Modules")}">${label("Modules")}</span></div></div>
 <div class="context"><div id="application" class="application"></div><div id="metadata" class="metadata"></div></div>
+<p id="discovery-warning" class="result-state" role="status" hidden></p>
 <div class="controls"><button id="run" class="primary" data-command="sillbeam.runCheck" disabled>${label("Run Check")}</button><button id="cancel" class="cancel" data-command="sillbeam.cancel" hidden>${label("Cancel")}</button></div>
 <details class="secondary"><summary>${label("More actions")}</summary><div class="secondary-actions"><button data-command="sillbeam.selectApplication">${label("Select application")}</button><button id="inspect" data-command="sillbeam.inspectModule" disabled>${label("Inspect module")}</button><button id="inspect-verbose" data-command="sillbeam.inspectModuleVerbose" disabled>${label("Inspect module (verbose)")}</button><button data-command="sillbeam.settings">${label("Settings")}</button><button data-command="sillbeam.reload">${label("Reload")}</button></div></details>
 <details id="detail" class="detail" hidden><summary>${label("Details")}</summary><p id="detail-text"></p></details>
@@ -345,6 +347,7 @@ el('assessment').dataset.tone=s.tone;el('status').textContent=s.status;el('statu
 el('findings').textContent=s.findings===undefined?'—':new Intl.NumberFormat().format(s.findings);el('modules').textContent=s.modules===undefined?'—':new Intl.NumberFormat().format(s.modules);
 el('findings-label').textContent=s.findings===1?el('findings-label').dataset.singular:el('findings-label').dataset.plural;el('modules-label').textContent=s.modules===1?el('modules-label').dataset.singular:el('modules-label').dataset.plural;
 el('application').textContent=s.application;el('application').title=s.applicationPath??s.application;el('metadata').textContent=[s.coreVersion?'Core '+s.coreVersion:'',s.durationMs===undefined?'':s.durationMs+' ms'].filter(Boolean).join(' · ');el('metadata').title=s.checkedAt??'';
+el('discovery-warning').hidden=!s.discoveryWarning;el('discovery-warning').textContent=s.discoveryWarning??'';
 el('run').disabled=!s.canRun;el('cancel').hidden=!s.busy;el('inspect').disabled=!s.canInspect;el('inspect-verbose').disabled=!s.canInspect;el('result-state').textContent=s.explanationState;el('result-state').hidden=s.explanationPhase==='ready';el('retry').hidden=!s.canRetryExplanation;el('explanation-error').hidden=!s.explanationError;el('explanation-error').textContent=s.explanationError??'';el('explanation-text').hidden=s.explanationText===undefined;if(el('explanation-text').textContent!==(s.explanationText??''))el('explanation-text').textContent=s.explanationText??'';el('detail').hidden=!s.detail;el('detail-text').textContent=s.detail??'';
 });vscode.postMessage({type:'ready'});
 </script></body></html>`;
