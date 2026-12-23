@@ -1,5 +1,6 @@
 {
   "name": "sillbeam/vscode-integration-fixture",
+  "description": "Disposable Symfony application for the VS Code Live integration tests.",
   "license": "MIT",
   "require": {
     "php": "^8.4",
