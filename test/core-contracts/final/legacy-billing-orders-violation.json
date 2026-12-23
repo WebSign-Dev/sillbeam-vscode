@@ -1,0 +1,68 @@
+{
+    "schema_version": 1,
+    "status": "violations",
+    "valid": false,
+    "complete": true,
+    "findings": [
+        {
+            "rule": "code.undeclared_dependency",
+            "message": "/contract-fixture/application/src/Module/Billing/Invoice.php:1: Module \"billing\" uses \"IdeContractFixture\\Module\\Orders\\Order\" from module \"orders\": does not declare a direct dependency.",
+            "context": {
+                "class": "IdeContractFixture\\Module\\Orders\\Order",
+                "file": "/contract-fixture/application/src/Module/Billing/Invoice.php",
+                "line": 1,
+                "module": "IdeContractFixture\\Module\\Billing\\BillingModule",
+                "project": null,
+                "target": "IdeContractFixture\\Module\\Orders\\OrdersModule",
+                "suggestion": "Declare the target module as a direct dependency in the source module descriptor."
+            },
+            "severity": "error"
+        }
+    ],
+    "modules": [
+        {
+            "id": "billing",
+            "class": "IdeContractFixture\\Module\\Billing\\BillingModule",
+            "scope": "shared",
+            "project": null,
+            "enabled": true,
+            "active": null,
+            "inactive_reason": "unknown",
+            "directory": "/contract-fixture/application/src/Module/Billing",
+            "descriptor": "/contract-fixture/application/src/Module/Billing/BillingModule.php",
+            "declared_dependencies": [],
+            "observed_dependencies": [
+                "IdeContractFixture\\Module\\Orders\\OrdersModule"
+            ],
+            "references": [
+                {
+                    "module": "IdeContractFixture\\Module\\Orders\\OrdersModule",
+                    "class": "IdeContractFixture\\Module\\Orders\\Order",
+                    "file": "/contract-fixture/application/src/Module/Billing/Invoice.php",
+                    "line": 1
+                }
+            ],
+            "activation_reasons": [],
+            "controllers": [],
+            "entities": []
+        },
+        {
+            "id": "orders",
+            "class": "IdeContractFixture\\Module\\Orders\\OrdersModule",
+            "scope": "shared",
+            "project": null,
+            "enabled": true,
+            "active": null,
+            "inactive_reason": "unknown",
+            "directory": "/contract-fixture/application/src/Module/Orders",
+            "descriptor": "/contract-fixture/application/src/Module/Orders/OrdersModule.php",
+            "declared_dependencies": [],
+            "observed_dependencies": [],
+            "references": [],
+            "activation_reasons": [],
+            "controllers": [],
+            "entities": []
+        }
+    ],
+    "projects": []
+}

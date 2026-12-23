@@ -1,0 +1,131 @@
+{
+    "document_type": "sillbeam_core_data",
+    "schema_version": 1,
+    "profile": "live",
+    "metadata": {
+        "core_version": "development",
+        "analysis_run_id": "4b0585fc-85fe-40d9-b245-b19a60dd1fab",
+        "analyzed_at": "2026-12-23T11:42:46Z",
+        "duration_ms": 1,
+        "php_version": "8.5.4",
+        "symfony_version": "8.1.15",
+        "architecture_fingerprint": null,
+        "fingerprint_version": null
+    },
+    "i18n": {
+        "default_locale": "en",
+        "available_locales": [
+            "en",
+            "de"
+        ],
+        "included_locales": [
+            "en"
+        ],
+        "requested_locale": "en",
+        "fallbacks": []
+    },
+    "analysis": {
+        "status": "valid",
+        "valid": true,
+        "complete": true
+    },
+    "export": {
+        "status": "complete"
+    },
+    "completeness": {
+        "architecture": "complete",
+        "diagnostics": "complete",
+        "references": "complete"
+    },
+    "summary": {
+        "module_count": 2,
+        "project_count": 0,
+        "finding_count": 0,
+        "diagnosis_count": 0,
+        "module_reference_count": 1,
+        "application_reference_count": 0
+    },
+    "architecture": {
+        "modules": [
+            {
+                "directory": "src/Module/Billing",
+                "descriptor": "src/Module/Billing/BillingModule.php",
+                "controllers": [],
+                "entities": [],
+                "id": "billing",
+                "class": "SillbeamFixture0975a27543a2\\Module\\Billing\\BillingModule",
+                "description": "",
+                "namespace": "SillbeamFixture0975a27543a2\\Module\\Billing",
+                "scope": "shared",
+                "project": null,
+                "enabled": true,
+                "active": true,
+                "inactive_reason": null,
+                "declared_dependencies": [
+                    "SillbeamFixture0975a27543a2\\Module\\Orders\\OrdersModule"
+                ],
+                "observed_dependencies": [
+                    "SillbeamFixture0975a27543a2\\Module\\Orders\\OrdersModule"
+                ],
+                "activation_reasons": [
+                    "application"
+                ],
+                "configuration": {
+                    "key": "shared:billing",
+                    "override_source": null,
+                    "enabled_override": null
+                },
+                "project_states": []
+            },
+            {
+                "directory": "src/Module/Orders",
+                "descriptor": "src/Module/Orders/OrdersModule.php",
+                "controllers": [],
+                "entities": [],
+                "id": "orders",
+                "class": "SillbeamFixture0975a27543a2\\Module\\Orders\\OrdersModule",
+                "description": "",
+                "namespace": "SillbeamFixture0975a27543a2\\Module\\Orders",
+                "scope": "shared",
+                "project": null,
+                "enabled": true,
+                "active": true,
+                "inactive_reason": null,
+                "declared_dependencies": [],
+                "observed_dependencies": [],
+                "activation_reasons": [
+                    "application",
+                    "dependency:SillbeamFixture0975a27543a2\\Module\\Billing\\BillingModule"
+                ],
+                "configuration": {
+                    "key": "shared:orders",
+                    "override_source": null,
+                    "enabled_override": null
+                },
+                "project_states": []
+            }
+        ],
+        "projects": []
+    },
+    "diagnostics": {
+        "findings": [],
+        "diagnoses": []
+    },
+    "references": {
+        "module": [
+            {
+                "id": "MR1",
+                "source_module": "SillbeamFixture0975a27543a2\\Module\\Billing\\BillingModule",
+                "target_class": "SillbeamFixture0975a27543a2\\Module\\Orders\\Order",
+                "source_file": "src/Module/Billing/Invoice.php",
+                "source_line": 1,
+                "target_module": "SillbeamFixture0975a27543a2\\Module\\Orders\\OrdersModule",
+                "declared": true,
+                "observed": true
+            }
+        ],
+        "application": []
+    },
+    "errors": [],
+    "extensions": {}
+}

@@ -9,7 +9,7 @@ const checker = path.resolve('scripts/check-docs.mjs');
 async function fixture(t) {
   const root = await mkdtemp(path.join(tmpdir(), 'sillbeam-docs-'));
   t.after(() => rm(root, { recursive: true, force: true }));
-  for (const file of ['README.md', 'README.de.md', 'CHANGELOG.md', 'CONTRIBUTING.md', 'SECURITY.md', 'DESIGN.md', 'LICENSE', 'THIRD_PARTY_NOTICES.md', 'docs', 'resources', 'src', '.github', '.vscode', 'package.json', 'package-lock.json', 'package.nls.json', 'package.nls.de.json', 'l10n', 'tsconfig.json'])
+  for (const file of ['README.md', 'README.de.md', 'CHANGELOG.md', 'CONTRIBUTING.md', 'SECURITY.md', 'DESIGN.md', 'LICENSE', 'THIRD_PARTY_NOTICES.md', 'docs', 'resources', 'src', '.github', '.vscode', 'package.json', 'package-lock.json', 'package.nls.json', 'package.nls.de.json', 'l10n', 'tsconfig.json', 'test/core-contracts/README.md'])
     await cp(file, path.join(root, file), { recursive: true });
   return root;
 }

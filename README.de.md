@@ -68,7 +68,7 @@ code --install-extension sillbeam-for-vs-code-0.1.1.vsix
 - **PHP 8.4+** und eine Symfony-Anwendung mit über Composer installiertem [Sillbeam Core](https://github.com/WebSign-Dev/sillbeam-core).
 - Ein vertrauenswürdiger Workspace mit echtem Dateisystem. PHP und Anwendung müssen für denselben VS-Code-Extension-Host erreichbar sein.
 
-Core v0.3.x verwendet Architektur-JSON und ursprüngliche CLI-Erklärungen. Die Core-v0.4.0-Linie liefert strukturierte **Core-Data-Live-v1**-Diagnosen. Belegte Prüfstände sind Core v0.3.0 und eine festgelegte v0.4.x-Entwicklungsrevision. [Core-Kompatibilität und genaue Verträge](docs/reference/core-integration.md).
+Core v0.3.x verwendet Architektur-JSON und ursprüngliche CLI-Erklärungen. Core v0.4.0 liefert strukturierte **Core-Data-Live-v1**-Diagnosen. Dieser Entwicklungsbranch prüft die stabilen Core-Versionen v0.3.0 und v0.4.0. [Core-Kompatibilität und genaue Verträge](docs/reference/core-integration.md)
 
 ## Schnellstart
 

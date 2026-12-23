@@ -35,7 +35,7 @@ import {
   ArchitectureViewProvider,
   ArchitectureViewState,
 } from "./views/ArchitectureViewProvider";
-import { presentCoreDiagnoses } from "./views/CoreDiagnosisPresentation";
+import { presentCoreDiagnoses, presentUngroupedFindings } from "./views/CoreDiagnosisPresentation";
 import { OriginalTextProvider } from "./views/OriginalTextProvider";
 import { graphExit, graphHtml, validateSvg } from "./views/GraphView";
 const t = vscode.l10n.t;
@@ -523,8 +523,8 @@ export class SillbeamController implements vscode.Disposable {
   }
   private reportStatus(s: Snapshot): string {
     if (!s.report.complete) return t("Incomplete analysis");
-    if (s.report.coreData?.errors.some(({ code }) => code === "export.path_unavailable"))
-      return s.report.valid ? t("Architecture valid at last check") : t("Architecture violations at last check");
+    if (s.report.coreData?.export.status === "partial")
+      return s.report.valid ? t("Architecture valid · incomplete export") : t("Architecture violations · incomplete export");
     return s.report.valid ? t("Architecture valid") : t("Architecture violations");
   }
   architectureState(): ArchitectureViewState {
@@ -532,7 +532,7 @@ export class SillbeamController implements vscode.Disposable {
       snapshot = this.coordinator.snapshots.current,
       phase = this.coordinator.phase;
     const tone: ArchitectureViewState["tone"] = snapshot
-      ? snapshot.report.complete
+      ? snapshot.report.complete && snapshot.report.coreData?.export.status !== "partial"
         ? snapshot.report.valid
           ? "valid"
           : "violations"
@@ -572,6 +572,7 @@ export class SillbeamController implements vscode.Disposable {
       liveDiagnoses: snapshot && coreData ? {
         generation: snapshot.generation,
         groups: presentCoreDiagnoses(coreData),
+        ungroupedFindings: presentUngroupedFindings(coreData),
         openableFiles: this.diagnosisFiles,
         analysis: coreData.analysis,
         export: coreData.export,

@@ -30,6 +30,27 @@ export interface DiagnosisPresentation {
   }[];
 }
 
+function presentFinding(
+  finding: CoreLiveDocument["diagnostics"]["findings"][number],
+  locale: string,
+): DiagnosisPresentation["findings"][number] {
+  const translation = coreTranslation(finding.translations, locale);
+  return {
+    index: finding.index,
+    message: translation?.message ?? finding.message,
+    hint: translation?.hint,
+    rule: finding.rule,
+    severity: finding.severity,
+    location: finding.location ?? undefined,
+  };
+}
+
+export function presentUngroupedFindings(data: CoreLiveDocument) {
+  const locale = data.i18n.included_locales[0];
+  return data.diagnostics.findings.filter(({ diagnosis_id }) => diagnosis_id === null)
+    .map((finding) => presentFinding(finding, locale));
+}
+
 export function presentCoreDiagnoses(data: CoreLiveDocument): DiagnosisPresentation[] {
   const locale = data.i18n.included_locales[0];
   const moduleIds = new Map(data.architecture.modules.map((module) => [module.class, module.id]));
@@ -43,14 +64,8 @@ export function presentCoreDiagnoses(data: CoreLiveDocument): DiagnosisPresentat
       if (finding?.diagnosis_id !== diagnosis.id) continue;
       const detail = details.get(index);
       const detailText = detail && coreTranslation(detail.translations, locale);
-      const findingText = coreTranslation(finding.translations, locale);
       findings.push({
-        index,
-        message: findingText?.message ?? finding.message,
-        hint: findingText?.hint,
-        rule: finding.rule,
-        severity: finding.severity,
-        location: finding.location ?? undefined,
+        ...presentFinding(finding, locale),
         detail: detail && detailText && {
           problem: detailText.problem === text?.problem ? undefined : detailText.problem,
           impact: detailText.impact === text?.impact || detailText.impact === text?.caution

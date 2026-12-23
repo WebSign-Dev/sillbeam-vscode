@@ -1,0 +1,17 @@
+{
+    "schema_version": 1,
+    "status": "not verified",
+    "exit_code": 2,
+    "summary": {
+        "verified": 0,
+        "action required": 0,
+        "not verified": 0
+    },
+    "checks": [],
+    "errors": [
+        {
+            "code": "doctor.usage",
+            "message": "The \"--unknown\" option does not exist."
+        }
+    ]
+}

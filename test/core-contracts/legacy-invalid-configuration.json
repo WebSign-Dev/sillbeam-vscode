@@ -1,0 +1,19 @@
+{
+    "schema_version": 1,
+    "status": "unavailable",
+    "valid": false,
+    "complete": false,
+    "findings": [
+        {
+            "rule": "report.execution",
+            "message": "Unrecognized option \"nonexistent_setting\" under \"sillbeam\". Available options are \"discovery\", \"doctrine\", \"integrations\", \"locale\", \"modules\", \"projects\".",
+            "context": {
+                "exception": "Symfony\\Component\\Config\\Definition\\Exception\\InvalidConfigurationException",
+                "suggestion": "Correct the reported configuration or execution failure and rerun the architecture report."
+            },
+            "severity": "fatal"
+        }
+    ],
+    "modules": [],
+    "projects": []
+}

@@ -1,0 +1,62 @@
+{
+    "document_type": "sillbeam_core_data",
+    "schema_version": 1,
+    "profile": "live",
+    "metadata": {
+        "core_version": "development",
+        "analysis_run_id": "fde89ed8-3fb2-4ead-a4bf-f197f1ad89ce",
+        "analyzed_at": "2026-12-23T12:04:21Z",
+        "duration_ms": 0,
+        "php_version": "8.5.4",
+        "symfony_version": "8.1.15",
+        "architecture_fingerprint": null,
+        "fingerprint_version": null
+    },
+    "i18n": {
+        "default_locale": "en",
+        "available_locales": [
+            "en",
+            "de"
+        ],
+        "included_locales": [
+            "en"
+        ],
+        "requested_locale": "en",
+        "fallbacks": []
+    },
+    "analysis": {
+        "status": "valid",
+        "valid": true,
+        "complete": true
+    },
+    "export": {
+        "status": "complete"
+    },
+    "completeness": {
+        "architecture": "complete",
+        "diagnostics": "complete",
+        "references": "complete"
+    },
+    "summary": {
+        "module_count": 0,
+        "project_count": 0,
+        "finding_count": 0,
+        "diagnosis_count": 0,
+        "module_reference_count": 0,
+        "application_reference_count": 0
+    },
+    "architecture": {
+        "modules": [],
+        "projects": []
+    },
+    "diagnostics": {
+        "findings": [],
+        "diagnoses": []
+    },
+    "references": {
+        "module": [],
+        "application": []
+    },
+    "errors": [],
+    "extensions": {}
+}

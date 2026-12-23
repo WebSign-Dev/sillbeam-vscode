@@ -1,0 +1,140 @@
+{
+    "document_type": "sillbeam_core_data",
+    "schema_version": 1,
+    "profile": "live",
+    "metadata": {
+        "core_version": "development",
+        "analysis_run_id": "3273ac15-1a33-4014-9c1a-1f7aa083ccf0",
+        "analyzed_at": "2026-12-23T11:42:46Z",
+        "duration_ms": 0,
+        "php_version": "8.5.4",
+        "symfony_version": "8.1.15",
+        "architecture_fingerprint": null,
+        "fingerprint_version": null
+    },
+    "i18n": {
+        "default_locale": "en",
+        "available_locales": [
+            "en",
+            "de"
+        ],
+        "included_locales": [
+            "en"
+        ],
+        "requested_locale": "en",
+        "fallbacks": []
+    },
+    "analysis": {
+        "status": "unavailable",
+        "valid": false,
+        "complete": false
+    },
+    "export": {
+        "status": "partial"
+    },
+    "completeness": {
+        "architecture": "unavailable",
+        "diagnostics": "partial",
+        "references": "unavailable"
+    },
+    "summary": {
+        "module_count": 0,
+        "project_count": 0,
+        "finding_count": 1,
+        "diagnosis_count": 1,
+        "module_reference_count": 0,
+        "application_reference_count": 0
+    },
+    "architecture": {
+        "modules": [],
+        "projects": []
+    },
+    "diagnostics": {
+        "findings": [
+            {
+                "index": 0,
+                "rule": "discovery.descriptor_metadata",
+                "severity": "fatal",
+                "message": "The \"dependencies\" argument at index 0 must be a non-empty descriptor class reference.",
+                "context": {
+                    "class": "SillbeamFixture44d6b6e5d3a0\\Module\\Billing\\BillingModule",
+                    "file": "/contract-fixture/application/src/Module/Billing/BillingModule.php",
+                    "line": 1
+                },
+                "location": {
+                    "path": "src/Module/Billing/BillingModule.php",
+                    "line": 1,
+                    "column": null
+                },
+                "diagnosis_id": "D1",
+                "translations": {
+                    "en": {
+                        "message": "The \"dependencies\" argument at index 0 must be a non-empty descriptor class reference.",
+                        "hint": "Correct the descriptor attribute arguments and use a valid lowercase ID, or a class name from which one can be derived."
+                    }
+                }
+            }
+        ],
+        "diagnoses": [
+            {
+                "id": "D1",
+                "correlation_key": null,
+                "correlation_version": null,
+                "basis": "finding",
+                "severity": "fatal",
+                "rule_codes": [
+                    "discovery.descriptor_metadata"
+                ],
+                "finding_indexes": [
+                    0
+                ],
+                "modules": [],
+                "descriptors": {},
+                "details": [
+                    {
+                        "finding_index": 0,
+                        "caution": true,
+                        "translations": {
+                            "en": {
+                                "problem": "The Sillbeam descriptor attribute cannot be instantiated or read. Reported class: SillbeamFixture44d6b6e5d3a0\\Module\\Billing\\BillingModule. Reported error: The \"dependencies\" argument at index 0 must be a non-empty descriptor class reference.",
+                                "impact": "A missing attribute or invalid arguments prevent Sillbeam from reading the descriptor settings. Analysis incomplete: fix the blocking error and rerun before relying on dependencies or activation."
+                            }
+                        }
+                    }
+                ],
+                "translations": {
+                    "en": {
+                        "title": "Discovery descriptor metadata",
+                        "category": "Architecture",
+                        "problem": "The Sillbeam descriptor attribute cannot be instantiated or read. Reported class: SillbeamFixture44d6b6e5d3a0\\Module\\Billing\\BillingModule. Reported error: The \"dependencies\" argument at index 0 must be a non-empty descriptor class reference.",
+                        "impact": "A missing attribute or invalid arguments prevent Sillbeam from reading the descriptor settings. Analysis incomplete: fix the blocking error and rerun before relying on dependencies or activation.",
+                        "caution": "A missing attribute or invalid arguments prevent Sillbeam from reading the descriptor settings. Analysis incomplete: fix the blocking error and rerun before relying on dependencies or activation."
+                    }
+                },
+                "resolutions": [
+                    {
+                        "id": "R1",
+                        "kind": "technical",
+                        "files": [
+                            "src/Module/Billing/BillingModule.php"
+                        ],
+                        "configuration": [],
+                        "translations": {
+                            "en": {
+                                "steps": [
+                                    "Check the reported attribute and its constructor arguments, types and explicit ID; use the original error to identify the invalid value. Rerun architecture analysis."
+                                ]
+                            }
+                        }
+                    }
+                ]
+            }
+        ]
+    },
+    "references": {
+        "module": [],
+        "application": []
+    },
+    "errors": [],
+    "extensions": {}
+}

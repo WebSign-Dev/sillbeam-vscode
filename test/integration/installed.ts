@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { SillbeamController } from "../../src/extension";
+import { verifyBillingOrders } from "./billing-orders";
 export async function run(): Promise<void> {
   const ext = vscode.extensions.getExtension<SillbeamController>(
     "WebSign-Dev.sillbeam-for-vs-code",
@@ -19,7 +20,20 @@ export async function run(): Promise<void> {
   const application = controller.coordinator.application;
   assert.ok(application, "Installed extension must detect the Composer application");
   const live = process.env.SILLBEAM_INSTALLED_LIVE === "1";
-  assert.match(application.version, live ? /^(?:dev-(?:dev-)?v0\.4\.x|v?0\.4\.0)$/ : /^v?0\.3\.0$/);
+  const developmentRevision = process.env.SILLBEAM_INSTALLED_DEVELOPMENT_REVISION;
+  const expectedVersion = developmentRevision ? "dev-v0.4.x" : live ? "v0.4.0" : "v0.3.0";
+  assert.equal(application.version, expectedVersion);
+  const expectedRevision = developmentRevision ?? (live
+    ? "d6682ed0d5b867ea923eef14320d2a3bf6bc26fa"
+    : "5a6694c5a06fb78adc08ab61215922e953a9368d");
+  assert.equal((await readFile(path.join(application.root, ".core-revision"), "utf8")).trim(), expectedRevision);
+  if (developmentRevision) {
+    assert.ok(live);
+    const coreManifest = JSON.parse(await readFile(
+      path.join(application.vendor ?? path.join(application.root, "vendor"), "websign-dev/sillbeam-core/composer.json"), "utf8",
+    ));
+    assert.equal(coreManifest.extra["branch-alias"][expectedVersion], "0.4.x-dev");
+  }
   const consumer = vscode.Uri.file(path.join(application.root, "src/Module/A/Consumer.php"));
   let original: Buffer | undefined;
   try {
@@ -43,7 +57,8 @@ export async function run(): Promise<void> {
     const graph = controller.graphItems()[0].resourceUri;
     assert.ok(graph, "Installed package must export a graph");
     assert.ok((await readFile(graph.fsPath, "utf8")).includes("<svg"));
-    console.log(`PASS: installed VSIX activated with Core ${application.version}, diagnostics, Doctor and graph.`);
+    await verifyBillingOrders(controller, application, live);
+    console.log(`PASS: installed VSIX activated with Core ${application.version}@${expectedRevision}, ${live ? "Live v1" : "Legacy"}, diagnostics, Doctor and graph.`);
   } finally {
     controller.dispose();
     await controller.settled();

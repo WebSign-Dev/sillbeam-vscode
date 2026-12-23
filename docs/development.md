@@ -35,12 +35,18 @@ The bundle includes runtime dependencies and JSON schemas; `vscode` remains exte
 
 ```sh
 npm run fixture
-SILLBEAM_CORE_REPOSITORY=/absolute/path/to/sillbeam-core npm run fixture:live
+npm run fixture:live
 ```
 
-The legacy script creates ignored `.test-workspace/backend` and `.test-workspace/app` from `test/fixture`. It verifies Core v0.3.0 at revision `5a6694c5a06fb78adc08ab61215922e953a9368d` after Composer installation. Set `SILLBEAM_VENDOR_CACHE=/absolute/path/to/vendor` to reuse installed dependencies with the same verification.
+The legacy script creates ignored `.test-workspace/backend` and `.test-workspace/app` from `test/fixture` with Core v0.3.0 at revision `5a6694c5a06fb78adc08ab61215922e953a9368d`. The Live script creates `.test-workspace/core-v0.4-release` using `test/fixture-live` with published Core v0.4.0 at `d6682ed0d5b867ea923eef14320d2a3bf6bc26fa`.
 
-The Live script defaults to `../sillbeam-core`; set `SILLBEAM_CORE_REPOSITORY` to a checkout containing `522511fc4e68a6f163cca72a53c47f35cf3a493c`. It reads a Git archive into the disposable fixture, uses `test/fixture-live` lockfiles and runs Composer without scripts/plugins. It does not change the source Core checkout. Fixture scripts recreate their own target directories; do not put working files there.
+Both scripts install from their own lockfile with Composer, with scripts and plugins disabled. They verify installed package versions and references against the whole runtime lock and write the accepted revision to `.core-revision`. To reuse a vendor directory, set `SILLBEAM_VENDOR_CACHE` for Legacy or `SILLBEAM_LIVE_VENDOR_CACHE` for Live to the relevant vendor path. If `SILLBEAM_CORE_REPOSITORY` is set, the Live script also compares the installed package manifest to the pinned revision in that checkout. Keep working files outside these disposable fixture directories.
+
+The fixture lockfiles use FrameworkBundle and HTTP Kernel 7.4. The patched HTTP Kernel 8.1 line requires FrameworkBundle 8.1, so HTTP Kernel follows FrameworkBundle on 7.4. Other previously mixed Symfony component lines are retained.
+
+For a separate local development rehearsal, prepare a distinct application below `.test-workspace` with Composer metadata for Core's `0.4.x-dev` branch alias. Set `SILLBEAM_LIVE_WORKSPACE` to that directory. To test the existing VSIX, set `SILLBEAM_INSTALLED_DEVELOPMENT_REVISION` to the verified revision in the application's `.core-revision` marker and run `npm run test:vsix:live`. Keep the stable fixtures available for `test:vsix`.
+
+The [historical and final shared consumer reports](../test/core-contracts/README.md) are exercised by `npm run test:unit`. The installed-package tests run the same Billing and Orders sources against each fixture and verify the CLI and IDE transition after adding the dependency.
 
 ## Verification commands
 

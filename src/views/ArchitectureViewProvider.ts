@@ -20,6 +20,7 @@ export interface ArchitectureViewState {
   liveDiagnoses?: Pick<CoreLiveDocument, "analysis" | "export" | "completeness"> & {
     generation: number;
     groups: DiagnosisPresentation[];
+    ungroupedFindings: DiagnosisPresentation["findings"];
     openableFiles: string[];
     pathsUnavailable: boolean;
     exportIssues: string[];
@@ -215,7 +216,8 @@ data-files="${label("Affected files")}" data-configuration="${label("Configurati
 data-background="${label("Problem and background")}" data-technical-details="${label("Technical details")}"
 data-rules="${label("Rule codes")}" data-diagnosis-id="${label("Diagnosis ID")}"
 data-no-resolution="${label("Core did not provide a concrete resolution.")}"
-data-finding="${label("Finding")}" data-findings="${label("Findings")}"></div></section>
+data-finding="${label("Finding")}" data-findings="${label("Findings")}"
+data-ungrouped="${label("Findings without a Core diagnosis")}"></div></section>
 <p class="saved">${label("Saved files only")}</p>
 </main><script nonce="${nonce}">
 const vscode=acquireVsCodeApi();const el=id=>document.getElementById(id);
@@ -293,6 +295,23 @@ function renderDiagnoses(live){
       fileRows.push({file:value,text,button});
     }
   }
+  function renderFindings(parent,heading,findings,resolution){
+    append(parent,'h4',heading);
+    const list=append(parent,'ul',undefined,'diagnosis-findings');
+    for(const finding of findings){
+      const item=append(list,'li',finding.message);
+      if(finding.detail?.problem)append(item,'p',finding.detail.problem);
+      if(finding.detail?.impact)append(item,'p',finding.detail.impact,finding.detail.caution?'diagnosis-caution':undefined);
+      if(finding.hint && ![finding.detail?.problem,finding.detail?.impact,...(resolution?.steps??[])].includes(finding.hint))
+        append(item,'p',finding.hint);
+      if(finding.location){
+        const row=append(item,'div');
+        const link=append(row,'button',finding.location.path+':'+number.format(finding.location.line),'location-link');
+        link.type='button';
+        link.addEventListener('click',()=>vscode.postMessage({type:'openLocation',generation:live.generation,index:finding.index}));
+      }
+    }
+  }
   for(const group of live.groups){
     const article=append(region,'article',undefined,'diagnosis');
     append(article,'h3',group.title);
@@ -317,27 +336,16 @@ function renderDiagnoses(live){
     paragraph(details,labels.problem,group.problem);
     paragraph(details,labels.impact,group.impact);
     if(!resolution)paragraph(details,labels.caution,group.caution,'diagnosis-caution');
-    if(count){
-      append(details,'h4',labels.findings);
-      const list=append(details,'ul',undefined,'diagnosis-findings');
-      for(const finding of group.findings){
-        const item=append(list,'li',finding.message);
-        if(finding.detail?.problem)append(item,'p',finding.detail.problem);
-        if(finding.detail?.impact)append(item,'p',finding.detail.impact,finding.detail.caution?'diagnosis-caution':undefined);
-        if(finding.hint && ![finding.detail?.problem,finding.detail?.impact,...(resolution?.steps??[])].includes(finding.hint))
-          append(item,'p',finding.hint);
-        if(finding.location){
-          const row=append(item,'div');
-          const link=append(row,'button',finding.location.path+':'+number.format(finding.location.line),'location-link');
-          link.type='button';
-          link.addEventListener('click',()=>vscode.postMessage({type:'openLocation',generation:live.generation,index:finding.index}));
-        }
-      }
-    }
+    if(count)renderFindings(details,labels.findings,group.findings,resolution);
     append(details,'h4',labels.technicalDetails);
     const metadata=append(details,'ul',undefined,'diagnosis-paths');
     append(metadata,'li',labels.diagnosisId+' · '+group.id);
     if(group.ruleCodes.length)append(metadata,'li',labels.rules+' · '+group.ruleCodes.join(', '));
+  }
+  if(live.ungroupedFindings.length){
+    const ungrouped=append(region,'section');
+    ungrouped.id='ungrouped-findings';
+    renderFindings(ungrouped,labels.ungrouped,live.ungroupedFindings);
   }
   updateDiagnosisFiles(live.openableFiles);
 }

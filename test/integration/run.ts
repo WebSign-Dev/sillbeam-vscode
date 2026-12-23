@@ -1,6 +1,7 @@
 import path from "node:path";
 import { copyFileSync, existsSync, mkdirSync, writeFileSync, readFileSync, mkdtempSync, rmSync, chmodSync, realpathSync } from "node:fs";
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { runTests, downloadAndUnzipVSCode } from "@vscode/test-electron";
 import { resolveTestHostExecutable, vsCodeCliInvocation } from "./vscode-launch";
 
@@ -184,13 +185,18 @@ async function main() {
     };
     const { version } = JSON.parse(readFileSync(path.join(extensionDevelopmentPath, "package.json"), "utf8"));
     const id = "websign-dev.sillbeam-for-vs-code";
-    console.log(cliRun("--install-extension", path.join(extensionDevelopmentPath, `sillbeam-for-vs-code-${version}.vsix`)));
+    const candidate = path.join(extensionDevelopmentPath, `sillbeam-for-vs-code-${version}.vsix`);
+    const digest = () => createHash("sha256").update(readFileSync(candidate)).digest("hex");
+    const sha256 = digest();
+    console.log(`Installing ${path.basename(candidate)} (SHA-256 ${sha256})`);
+    console.log(cliRun("--install-extension", candidate));
     try {
       await runTests({ ...options, vscodeExecutablePath: vsCode });
     } finally {
       console.log(cliRun("--uninstall-extension", id));
       if (cliRun("--list-extensions").toLowerCase().includes(id))
         throw new Error("Sillbeam remained installed in the isolated profile");
+      if (digest() !== sha256) throw new Error("VSIX changed during the installed test");
     }
   } finally {
     if (countedConsole && originalConsole !== undefined)

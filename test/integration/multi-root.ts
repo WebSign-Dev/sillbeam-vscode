@@ -41,7 +41,10 @@ export async function run(): Promise<void> {
     );
     await until(async () => (await warning()).includes("depth 8"), "Visible depth warning with a valid active application");
 
-    const picker = () => cdp.evaluate<string>("document.querySelector('.quick-input-widget')?.innerText ?? ''", page);
+    const picker = () => cdp.evaluate<string>(`(() => {
+      const widget = document.querySelector('.quick-input-widget');
+      return widget?.getClientRects().length ? widget.innerText : '';
+    })()`, page);
     const waitForCandidates = () => until(async () => (await picker()).includes("depth-eight"), "Application picker includes depth eight");
     const dismissPicker = () => vscode.commands.executeCommand("workbench.action.closeQuickOpen");
     const selection = vscode.commands.executeCommand("sillbeam.selectApplication");
@@ -50,6 +53,7 @@ export async function run(): Promise<void> {
     await dismissPicker();
     await selection;
     assert.equal(activeRoot(), discovered.uri.fsPath);
+    await until(async () => !(await picker()), "The first application picker has closed");
 
     await otherConfig.update("applicationRoot", "missing-application", target);
     await waitForCandidates();

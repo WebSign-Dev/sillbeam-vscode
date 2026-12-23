@@ -1,0 +1,21 @@
+{
+    "schema_version": 1,
+    "status": "unavailable",
+    "valid": false,
+    "complete": false,
+    "findings": [
+        {
+            "rule": "discovery.descriptor_metadata",
+            "message": "The \"dependencies\" argument at index 0 must be a non-empty descriptor class reference.",
+            "context": {
+                "class": "SillbeamFixture44d6b6e5d3a0\\Module\\Billing\\BillingModule",
+                "file": "/contract-fixture/application/src/Module/Billing/BillingModule.php",
+                "line": 1,
+                "suggestion": "Correct the descriptor attribute arguments and use a valid lowercase ID, or a class name from which one can be derived."
+            },
+            "severity": "fatal"
+        }
+    ],
+    "modules": [],
+    "projects": []
+}

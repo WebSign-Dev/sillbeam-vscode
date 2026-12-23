@@ -1,0 +1,12 @@
+{
+    "schema_version": 1,
+    "status": "verified",
+    "exit_code": 0,
+    "summary": {
+        "verified": 0,
+        "action required": 0,
+        "not verified": 0
+    },
+    "checks": [],
+    "errors": []
+}

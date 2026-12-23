@@ -1,0 +1,77 @@
+{
+    "document_type": "sillbeam_core_data",
+    "schema_version": 1,
+    "profile": "live",
+    "metadata": {
+        "core_version": "development",
+        "analysis_run_id": "92214c41-0475-4ecf-8f42-334a32bca2b6",
+        "analyzed_at": "2026-12-23T11:42:46Z",
+        "duration_ms": 0,
+        "php_version": "8.5.4",
+        "symfony_version": "8.1.15",
+        "architecture_fingerprint": null,
+        "fingerprint_version": null
+    },
+    "i18n": {
+        "default_locale": "en",
+        "available_locales": [
+            "en",
+            "de"
+        ],
+        "included_locales": [
+            "en"
+        ],
+        "requested_locale": "en",
+        "fallbacks": []
+    },
+    "analysis": {
+        "status": "unavailable",
+        "valid": false,
+        "complete": false
+    },
+    "export": {
+        "status": "unavailable"
+    },
+    "completeness": {
+        "architecture": "unavailable",
+        "diagnostics": "unavailable",
+        "references": "unavailable"
+    },
+    "summary": {
+        "module_count": 0,
+        "project_count": 0,
+        "finding_count": 0,
+        "diagnosis_count": 0,
+        "module_reference_count": 0,
+        "application_reference_count": 0
+    },
+    "architecture": {
+        "modules": [],
+        "projects": []
+    },
+    "diagnostics": {
+        "findings": [],
+        "diagnoses": []
+    },
+    "references": {
+        "module": [],
+        "application": []
+    },
+    "errors": [
+        {
+            "code": "export.analysis_unavailable",
+            "domain": "architecture",
+            "severity": "fatal",
+            "path": null,
+            "context": {
+                "exception": "Symfony\\Component\\Config\\Definition\\Exception\\InvalidConfigurationException"
+            },
+            "translations": {
+                "en": {
+                    "message": "The architecture analysis could not run."
+                }
+            }
+        }
+    ],
+    "extensions": {}
+}

@@ -1,0 +1,102 @@
+{
+    "document_type": "sillbeam_core_data",
+    "schema_version": 1,
+    "profile": "live",
+    "metadata": {
+        "core_version": "development",
+        "analysis_run_id": "ee4e13cd-7ebe-4f8d-9b9c-9049cb6b6953",
+        "analyzed_at": "2026-12-23T12:04:22Z",
+        "duration_ms": 23,
+        "php_version": "8.5.4",
+        "symfony_version": "8.1.15",
+        "architecture_fingerprint": null,
+        "fingerprint_version": null
+    },
+    "i18n": {
+        "default_locale": "en",
+        "available_locales": [
+            "en",
+            "de"
+        ],
+        "included_locales": [
+            "en"
+        ],
+        "requested_locale": "en",
+        "fallbacks": []
+    },
+    "analysis": {
+        "status": "valid",
+        "valid": true,
+        "complete": true
+    },
+    "export": {
+        "status": "partial"
+    },
+    "completeness": {
+        "architecture": "partial",
+        "diagnostics": "complete",
+        "references": "complete"
+    },
+    "summary": {
+        "module_count": 1,
+        "project_count": 0,
+        "finding_count": 0,
+        "diagnosis_count": 0,
+        "module_reference_count": 0,
+        "application_reference_count": 0
+    },
+    "architecture": {
+        "modules": [
+            {
+                "directory": "src/Module/Billing",
+                "descriptor": "src/Module/Billing/BillingModule.php",
+                "controllers": [],
+                "entities": [],
+                "id": "billing",
+                "class": "IdeContractFixture\\Module\\Billing\\BillingModule",
+                "description": "",
+                "namespace": "IdeContractFixture\\Module\\Billing",
+                "scope": "shared",
+                "project": null,
+                "enabled": true,
+                "active": true,
+                "inactive_reason": null,
+                "declared_dependencies": [],
+                "observed_dependencies": [],
+                "activation_reasons": [
+                    "application"
+                ],
+                "configuration": {
+                    "key": "shared:billing",
+                    "override_source": null,
+                    "enabled_override": null
+                },
+                "project_states": []
+            }
+        ],
+        "projects": []
+    },
+    "diagnostics": {
+        "findings": [],
+        "diagnoses": []
+    },
+    "references": {
+        "module": [],
+        "application": []
+    },
+    "errors": [
+        {
+            "code": "export.path_unavailable",
+            "domain": "architecture",
+            "severity": "error",
+            "path": null,
+            "context": {},
+            "translations": {
+                "en": {
+                    "message": "Some evidence could not be exported as a verified project-relative path."
+                }
+            }
+        }
+    ],
+    "extensions": {}
+}
