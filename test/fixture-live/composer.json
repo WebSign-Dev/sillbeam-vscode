@@ -1,8 +1,9 @@
 {
   "name": "sillbeam/vscode-integration-fixture",
+  "license": "MIT",
   "require": {
     "php": "^8.4",
-    "websign-dev/sillbeam-core": "dev-v0.4.x",
+    "websign-dev/sillbeam-core": "0.4.0",
     "symfony/framework-bundle": "^7.4",
     "symfony/console": "^7.4",
     "symfony/yaml": "^7.4"
@@ -14,18 +15,5 @@
   },
   "config": {
     "allow-plugins": false
-  },
-  "repositories": [
-    {
-      "type": "path",
-      "url": ".core-source",
-      "options": {
-        "symlink": false,
-        "versions": {
-          "websign-dev/sillbeam-core": "dev-v0.4.x"
-        },
-        "reference": "none"
-      }
-    }
-  ]
+  }
 }

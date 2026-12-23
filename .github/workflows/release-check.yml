@@ -52,7 +52,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: WebSign-Dev/sillbeam-core
-          ref: 522511fc4e68a6f163cca72a53c47f35cf3a493c
+          ref: d6682ed0d5b867ea923eef14320d2a3bf6bc26fa
           path: .vscode-test/core-source
           persist-credentials: false
       - name: Set up Node.js
@@ -174,7 +174,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: WebSign-Dev/sillbeam-core
-          ref: 522511fc4e68a6f163cca72a53c47f35cf3a493c
+          ref: d6682ed0d5b867ea923eef14320d2a3bf6bc26fa
           path: .vscode-test/core-source
           persist-credentials: false
       - name: Set up Node.js
