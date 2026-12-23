@@ -15,6 +15,7 @@ export async function verifyBillingOrders(controller: SillbeamController, applic
   const modules = path.join(root, "src", "Module");
   const billing = path.join(modules, "Billing");
   const orders = path.join(modules, "Orders");
+  const billingModule = path.join(billing, "BillingModule.php");
   const invoice = vscode.Uri.file(path.join(billing, "Invoice.php"));
   const consumer = path.join(modules, "A", "Consumer.php");
   const settings = path.join(root, "config", "packages", "sillbeam.yaml");
@@ -27,6 +28,7 @@ export async function verifyBillingOrders(controller: SillbeamController, applic
   const client = new CoreCliClient("php", 15000);
   const check = () => vscode.commands.executeCommand("sillbeam.runCheck");
   const snapshot = () => controller.coordinator.snapshots.current;
+  const pendingFiles = new Set<string>();
   const hasFinding = () => vscode.languages.getDiagnostics(invoice)
     .some((diagnostic) => diagnostic.source === "Sillbeam" && diagnostic.code === "code.undeclared_dependency");
   async function until(check: () => boolean, description: string) {
@@ -35,7 +37,10 @@ export async function verifyBillingOrders(controller: SillbeamController, applic
       if (Date.now() > deadline) {
         const { phase, error } = controller.coordinator;
         const report = snapshot()?.report;
-        throw new Error(`${description} (phase ${phase}, status ${report?.status ?? "none"}, findings ${report?.findings.length ?? "none"}, diagnostic ${hasFinding()}, error ${error ?? "none"})`);
+        const pending = [...pendingFiles].map((file) => path.relative(root, file)).join(", ");
+        throw new Error(`${description} (phase ${phase}, status ${report?.status ?? "none"}, ` +
+          `findings ${report?.findings.length ?? "none"}, diagnostic ${hasFinding()}, ` +
+          `pending files ${pending || "none"}, error ${error ?? "none"})`);
       }
       await pause(40);
     }
@@ -49,14 +54,35 @@ export async function verifyBillingOrders(controller: SillbeamController, applic
     assert.equal(report.findings.length, expectedExit);
     if (expectedExit === 1) assert.equal(report.findings[0].rule, "code.undeclared_dependency");
   }
-  async function writeBilling(dependency: string) {
-    await writeFile(path.join(billing, "BillingModule.php"), `<?php
+  function billingSource(dependency: string) {
+    return `<?php
 namespace App\\Module\\Billing;
 #[\\Sillbeam\\Core\\Module\\Attribute\\SillbeamModule(id: 'billing'${dependency})]
 final class BillingModule {}
-`);
+`;
   }
 
+  const sources = new Map([
+    [consumer, "<?php namespace App\\Module\\A; final class Consumer {}\n"],
+    [billingModule, billingSource("")],
+    [path.join(orders, "OrdersModule.php"), `<?php
+namespace App\\Module\\Orders;
+#[\\Sillbeam\\Core\\Module\\Attribute\\SillbeamModule(id: 'orders')]
+final class OrdersModule {}
+`],
+    [path.join(orders, "Order.php"), "<?php namespace App\\Module\\Orders; final class Order {}\n"],
+    [invoice.fsPath, `<?php
+namespace App\\Module\\Billing;
+final class Invoice { public function fromOrder(\\App\\Module\\Orders\\Order $order): void {} }
+`],
+  ]);
+  if (live) sources.set(settings, "sillbeam: {}\n");
+  for (const file of sources.keys()) pendingFiles.add(file);
+  const watcher = vscode.workspace.createFileSystemWatcher("**/*", false, false, true);
+  const acknowledgeChange = (uri: vscode.Uri) => pendingFiles.delete(uri.fsPath);
+  const subscriptions = vscode.Disposable.from(
+    watcher.onDidCreate(acknowledgeChange), watcher.onDidChange(acknowledgeChange), watcher,
+  );
   const createdDirectories: string[] = [];
   try {
     for (const directory of [billing, orders]) {
@@ -66,19 +92,11 @@ final class BillingModule {}
     await config.update("automatic", false, target);
     await until(() => controller.coordinator.phase === "idle" &&
       controller.coordinator.application?.root === root, "Installed application switched to manual mode");
-    await writeFile(consumer, "<?php namespace App\\Module\\A; final class Consumer {}\n");
-    if (live) await writeFile(settings, "sillbeam: {}\n");
-    await writeBilling("");
-    await writeFile(path.join(orders, "OrdersModule.php"), `<?php
-namespace App\\Module\\Orders;
-#[\\Sillbeam\\Core\\Module\\Attribute\\SillbeamModule(id: 'orders')]
-final class OrdersModule {}
-`);
-    await writeFile(path.join(orders, "Order.php"), "<?php namespace App\\Module\\Orders; final class Order {}\n");
-    await writeFile(invoice.fsPath, `<?php
-namespace App\\Module\\Billing;
-final class Invoice { public function fromOrder(\\App\\Module\\Orders\\Order $order): void {} }
-`);
+    for (const [file, contents] of sources) await writeFile(file, contents);
+    // Both watchers receive the workspace file events. Drain the setup events before Check.
+    await until(() => pendingFiles.size === 0 && controller.coordinator.phase === "stale",
+      "The installed extension observes the Billing fixture writes in manual mode");
+    console.log("PASS: Billing fixture changes observed before the first manual check.");
 
     await cliVerdict(1);
     await check();
@@ -88,9 +106,10 @@ final class Invoice { public function fromOrder(\\App\\Module\\Orders\\Order $or
     assert.equal(controller.architectureState().findings, 1);
     assert.equal(Boolean(snapshot()?.report.coreData), live);
 
-    await writeBilling(", dependencies: [\\App\\Module\\Orders\\OrdersModule::class]");
+    pendingFiles.add(billingModule);
+    await writeFile(billingModule, billingSource(", dependencies: [\\App\\Module\\Orders\\OrdersModule::class]"));
     // Let the file watcher invalidate the previous report before starting the manual check.
-    await until(() => controller.coordinator.phase === "stale" && !snapshot(),
+    await until(() => pendingFiles.size === 0 && controller.coordinator.phase === "stale" && !snapshot(),
       "Saving BillingModule.php invalidates the previous report in manual mode");
     console.log("PASS: changing BillingModule.php invalidates the previous report in manual mode.");
     await cliVerdict(0);
@@ -100,6 +119,7 @@ final class Invoice { public function fromOrder(\\App\\Module\\Orders\\Order $or
     assert.equal(controller.architectureState().tone, "valid");
     console.log(`PASS: Billing → Orders on Core ${application.version}: CLI exits 1 → 0 and installed VSIX findings 1 → 0.`);
   } finally {
+    subscriptions.dispose();
     for (const directory of createdDirectories)
       await rm(directory, { recursive: true, force: true });
     await writeFile(consumer, originalConsumer);
