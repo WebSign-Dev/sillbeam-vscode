@@ -16,6 +16,8 @@ export async function run(): Promise<void> {
   assert.equal(ext.id.toLowerCase(), "websign-dev.sillbeam-for-vs-code");
   const manifest = JSON.parse(await readFile(path.resolve(__dirname, "../../../package.json"), "utf8"));
   assert.equal(ext.packageJSON.version, manifest.version);
+  assert.equal(ext.packageJSON.homepage, manifest.homepage);
+  console.log(`PASS: installed extension homepage ${ext.packageJSON.homepage}`);
   const controller = await ext.activate();
   const application = controller.coordinator.application;
   assert.ok(application, "Installed extension must detect the Composer application");

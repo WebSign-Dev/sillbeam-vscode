@@ -23,6 +23,8 @@ test('documentation checks accept the maintained repository inputs', async t => 
   assert.equal(result.status, 0, result.stderr);
 });
 for (const [name, file, transform, message] of [
+  ['former package homepage', 'package.json', text => text.replace('https://sillbeam.dev/', 'https://www.sillbeam.dev/'), /canonical Sillbeam URL/],
+  ['former homepage link', 'README.de.md', text => text.replace('https://sillbeam.dev/', 'https://www.sillbeam.dev/'), /former Sillbeam homepage host/],
   ['missing local image', 'README.md', text => text.replace('resources/icon.png', 'resources/missing.png'), /missing target/],
   ['incorrect documented default', 'README.de.md', text => text.replace('| `800` |', '| `900` |'), /incorrect default/],
   ['missing manifest translation', 'package.nls.de.json', text => { const data = JSON.parse(text); delete data['command.runCheck']; return JSON.stringify(data); }, /translation key parity/],

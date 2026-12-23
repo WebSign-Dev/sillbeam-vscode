@@ -80,6 +80,13 @@ try {
         && count($properties) === 1 && (string) $properties[0]['Value'] === $engine,
         'VSIX manifest does not match the release identity, engine or installation target.',
     );
+    $homepage = $localPackage['homepage'];
+    $learnLink = $manifest->xpath('/v:PackageManifest/v:Metadata/v:Properties/v:Property[@Id="Microsoft.VisualStudio.Services.Links.Learn"]');
+    requireCondition(
+        $package['homepage'] === $homepage
+        && count($learnLink) === 1 && (string) $learnLink[0]['Value'] === $homepage,
+        'Packaged homepage metadata differs from the extension homepage.',
+    );
 
     foreach ([
         'package.json', 'package.nls.json', 'package.nls.de.json', 'THIRD_PARTY_NOTICES.md',
@@ -92,6 +99,10 @@ try {
     $repository = preg_replace('/\.git$/', '', $localPackage['repository']['url']);
     $readme = $entries['extension/readme.md'];
     requireCondition(str_contains($readme, "$repository/raw/HEAD/resources/icon.png"), 'Packaged README logo is missing or points to the wrong repository.');
+    requireCondition(
+        str_contains($readme, "href=\"$homepage\"") && str_contains($readme, "]($homepage)"),
+        'Packaged README is missing the Sillbeam homepage links.',
+    );
     requireCondition(str_contains($readme, "$repository/blob/HEAD/docs/README.md"), 'Packaged README documentation link was not rewritten.');
     requireCondition(str_contains($readme, "https://marketplace.visualstudio.com/items?itemName=$publisher.$name"), 'Packaged README Marketplace identity is missing.');
     preg_match_all('/^\[([a-z-]+-shield)\]: (.+)$/m', file_get_contents("$root/README.md"), $badges, PREG_SET_ORDER);

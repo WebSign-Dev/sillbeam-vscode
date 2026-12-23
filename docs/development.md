@@ -90,6 +90,20 @@ Tag and release creation are **manual**. After successful dev and main CI, downl
 
 A configured workflow is not evidence that a revision passed hosted CI. Local checks cannot establish Windows/macOS acceptance or exercise hosted artifact permissions or repository protection rules.
 
+### Native Windows and macOS package checks
+
+Use the candidate's source revision, the same VSIX and its recorded SHA-256 on each native host. Use Windows PowerShell with `Get-FileHash -Algorithm SHA256` or macOS with `shasum -a 256` to verify the VSIX before running the harness. Keep the candidate in the checkout root under the filename produced by `npm run package`.
+
+```sh
+npm ci --ignore-scripts --no-audit
+npm run compile
+npm run fixture
+npm run fixture:live
+npm run test:vsix
+```
+
+The harness uses isolated VS Code profiles for Legacy and Live. Record the OS, VS Code version, fixture revisions, candidate SHA-256 and each result. The current workflow runs the Windows and macOS jobs for `main` pushes and PRs targeting `main`. Pushes and PRs targeting `dev` run the Ubuntu checks.
+
 ## Release review
 
 Check README/manifest versions, Marketplace/repository links, all settings and translations, Core provenance, license notices and actual package contents. Use `npm audit --omit=dev` and `npm audit --include=dev` for current dependency review. Record package hashes and test results from the build being reviewed.
