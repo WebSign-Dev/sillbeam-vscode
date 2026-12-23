@@ -9,14 +9,6 @@ import { CoreCliClient } from "../../src/core/CoreCliClient";
 import type { Application } from "../../src/core/CoreDetector";
 import type { SillbeamController } from "../../src/extension";
 
-async function until(check: () => boolean, description: string) {
-  const deadline = Date.now() + 15000;
-  while (!check()) {
-    if (Date.now() > deadline) throw new Error(description);
-    await pause(40);
-  }
-}
-
 /** Replay the same Billing and Orders source files against both installed Core versions. */
 export async function verifyBillingOrders(controller: SillbeamController, application: Application, live: boolean) {
   const root = application.root;
@@ -37,6 +29,17 @@ export async function verifyBillingOrders(controller: SillbeamController, applic
   const snapshot = () => controller.coordinator.snapshots.current;
   const hasFinding = () => vscode.languages.getDiagnostics(invoice)
     .some((diagnostic) => diagnostic.source === "Sillbeam" && diagnostic.code === "code.undeclared_dependency");
+  async function until(check: () => boolean, description: string) {
+    const deadline = Date.now() + 15000;
+    while (!check()) {
+      if (Date.now() > deadline) {
+        const { phase, error } = controller.coordinator;
+        const report = snapshot()?.report;
+        throw new Error(`${description} (phase ${phase}, status ${report?.status ?? "none"}, findings ${report?.findings.length ?? "none"}, diagnostic ${hasFinding()}, error ${error ?? "none"})`);
+      }
+      await pause(40);
+    }
+  }
   async function cliVerdict(expectedExit: number) {
     const result = await client.run(application, live
       ? ["sillbeam:api", "--profile=live", "--locale=en", "--schema-version=1"]
@@ -86,6 +89,10 @@ final class Invoice { public function fromOrder(\\App\\Module\\Orders\\Order $or
     assert.equal(Boolean(snapshot()?.report.coreData), live);
 
     await writeBilling(", dependencies: [\\App\\Module\\Orders\\OrdersModule::class]");
+    // Let the file watcher invalidate the previous report before starting the manual check.
+    await until(() => controller.coordinator.phase === "stale" && !snapshot(),
+      "Saving BillingModule.php invalidates the previous report in manual mode");
+    console.log("PASS: changing BillingModule.php invalidates the previous report in manual mode.");
     await cliVerdict(0);
     await check();
     await until(() => snapshot()?.report.status === "valid" && !hasFinding(), "Installed extension clears the corrected Billing finding");
