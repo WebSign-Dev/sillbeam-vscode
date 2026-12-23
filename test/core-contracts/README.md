@@ -10,6 +10,8 @@ Manifest SHA-256:
 The unit runner checks the hash and expected exit of all 22 reports using
 the same parser entry points as the extension. The manifest supplies the
 CLI profile, exit and intended acceptance independently of the filename.
+Git preserves the exact JSON bytes on every platform so checkouts retain
+the upstream hashes.
 Additional mutations exercise independent semantic invariants. For example,
 the shared invalid Live success case contains a finding and an inconsistent
 `valid` flag. The consumer test also corrects the flag while retaining the
