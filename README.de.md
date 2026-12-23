@@ -46,17 +46,17 @@ Im Symfony-Beispiel greift **Billing** auf **Orders** zu, ohne die Abhängigkeit
 
 ![Nach der erneuten Prüfung meldet Sillbeam eine gültige Architektur mit null Befunden bei zwei Modulen](docs/media/03-architecture-valid.png)
 
-Probiere das Beispiel selbst mit dem [Playground-Schnellstart](https://github.com/WebSign-Dev/sillbeam-core-playground#schnellstart) aus.
+Probiere das Beispiel selbst mit dem [Playground-Schnellstart (Englisch)](https://github.com/WebSign-Dev/sillbeam-core-playground#quick-start) aus.
 
 ## Installation
 
-[Sillbeam for VS Code im Visual Studio Marketplace öffnen](https://marketplace.visualstudio.com/items?itemName=WebSign-Dev.sillbeam-for-vs-code) oder über die Erweiterungskennung installieren:
+Die veröffentlichte Version (0.1.1) gibt es im [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=WebSign-Dev.sillbeam-for-vs-code). Die Installation geht auch über die Erweiterungskennung:
 
 ```sh
 code --install-extension WebSign-Dev.sillbeam-for-vs-code
 ```
 
-Für einen lokalen Build siehe [Entwicklung und Paketierung](docs/development.md). Das erzeugte Paket über **Erweiterungen → … → Aus VSIX installieren…** installieren oder ausführen:
+[GitHub Releases](https://github.com/WebSign-Dev/sillbeam-vscode/releases) enthält die Versionshinweise bis v0.1.0. Für diesen Checkout [lokal ein VSIX bauen](docs/development.md) und über **Erweiterungen → … → Aus VSIX installieren…** oder per Kommando installieren:
 
 ```sh
 code --install-extension sillbeam-for-vs-code-0.1.1.vsix

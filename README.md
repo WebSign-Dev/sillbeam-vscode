@@ -50,13 +50,13 @@ Try the example yourself with the [Playground quick start](https://github.com/We
 
 ## Install
 
-Open [Sillbeam for VS Code on the Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=WebSign-Dev.sillbeam-for-vs-code), or install by extension ID:
+Install the published version (0.1.1) from the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=WebSign-Dev.sillbeam-for-vs-code) or by extension ID:
 
 ```sh
 code --install-extension WebSign-Dev.sillbeam-for-vs-code
 ```
 
-For a local build, see [development and packaging](docs/development.md). Install the resulting package through **Extensions → … → Install from VSIX…**, or run:
+[GitHub Releases](https://github.com/WebSign-Dev/sillbeam-vscode/releases) provides release notes through v0.1.0. To install this checkout, [build a local VSIX](docs/development.md) and open **Extensions → … → Install from VSIX…**, or run:
 
 ```sh
 code --install-extension sillbeam-for-vs-code-0.1.1.vsix
