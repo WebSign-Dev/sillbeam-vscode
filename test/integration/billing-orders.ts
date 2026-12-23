@@ -29,6 +29,7 @@ export async function verifyBillingOrders(controller: SillbeamController, applic
   const check = () => vscode.commands.executeCommand("sillbeam.runCheck");
   const snapshot = () => controller.coordinator.snapshots.current;
   const pendingFiles = new Set<string>();
+  const expectFileChange = (file: string) => pendingFiles.add(vscode.Uri.file(file).fsPath);
   const hasFinding = () => vscode.languages.getDiagnostics(invoice)
     .some((diagnostic) => diagnostic.source === "Sillbeam" && diagnostic.code === "code.undeclared_dependency");
   async function until(check: () => boolean, description: string) {
@@ -77,7 +78,7 @@ final class Invoice { public function fromOrder(\\App\\Module\\Orders\\Order $or
 `],
   ]);
   if (live) sources.set(settings, "sillbeam: {}\n");
-  for (const file of sources.keys()) pendingFiles.add(file);
+  for (const file of sources.keys()) expectFileChange(file);
   const watcher = vscode.workspace.createFileSystemWatcher("**/*", false, false, true);
   const acknowledgeChange = (uri: vscode.Uri) => pendingFiles.delete(uri.fsPath);
   const subscriptions = vscode.Disposable.from(
@@ -106,7 +107,7 @@ final class Invoice { public function fromOrder(\\App\\Module\\Orders\\Order $or
     assert.equal(controller.architectureState().findings, 1);
     assert.equal(Boolean(snapshot()?.report.coreData), live);
 
-    pendingFiles.add(billingModule);
+    expectFileChange(billingModule);
     await writeFile(billingModule, billingSource(", dependencies: [\\App\\Module\\Orders\\OrdersModule::class]"));
     // Let the file watcher invalidate the previous report before starting the manual check.
     await until(() => pendingFiles.size === 0 && controller.coordinator.phase === "stale" && !snapshot(),
