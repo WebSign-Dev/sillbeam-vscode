@@ -38,7 +38,7 @@ npm run fixture
 SILLBEAM_CORE_REPOSITORY=/absolute/path/to/sillbeam-core npm run fixture:live
 ```
 
-The legacy script creates ignored `.test-workspace/backend` and `.test-workspace/app` from `test/fixture` with the locked Core v0.3.0 revision. `SILLBEAM_VENDOR_CACHE=/absolute/path/to/vendor` can reuse installed dependencies after exact Core revision verification.
+The legacy script creates ignored `.test-workspace/backend` and `.test-workspace/app` from `test/fixture`. It verifies Core v0.3.0 at revision `5a6694c5a06fb78adc08ab61215922e953a9368d` after Composer installation. Set `SILLBEAM_VENDOR_CACHE=/absolute/path/to/vendor` to reuse installed dependencies with the same verification.
 
 The Live script defaults to `../sillbeam-core`; set `SILLBEAM_CORE_REPOSITORY` to a checkout containing `522511fc4e68a6f163cca72a53c47f35cf3a493c`. It reads a Git archive into the disposable fixture, uses `test/fixture-live` lockfiles and runs Composer without scripts/plugins. It does not change the source Core checkout. Fixture scripts recreate their own target directories; do not put working files there.
 
