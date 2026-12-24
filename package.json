@@ -2,7 +2,7 @@
   "name": "sillbeam-for-vs-code",
   "displayName": "Sillbeam for VS Code",
   "description": "%extension.description%",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "publisher": "WebSign-Dev",
   "license": "MIT",
   "engines": {

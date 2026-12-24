@@ -1,4 +1,4 @@
-# Development, tests and packaging — v0.1.1
+# Development, tests and packaging — v0.1.2
 
 Use Node.js 22.13 or later in the Node 22 line (CI pins 22.23.5), npm and the committed `package-lock.json`. The tooling checks and CI artifact extraction also use Python 3. Runtime requirements for users are in the [README](../README.md). Fixture setup additionally needs Git, Composer, PHP >= 8.4.1 and access to locked Composer sources; CI uses PHP 8.5 and Composer 2.11.2. The Live setup accepts a local Core checkout containing the pinned revision.
 
@@ -27,7 +27,7 @@ npm run package
 npm run verify:vsix
 ```
 
-`compile` generates Ajv standalone validators from the committed Core schemas in `dist/validators/`, typechecks/compiles TypeScript, and bundles `src/extension.ts` with esbuild. The extension ships the generated validators and their runtime helpers. The Ajv compiler and its URI resolver are build-time code. `package` invokes `vsce package --no-dependencies` and automatically runs `vscode:prepublish` → `compile`. The output is `sillbeam-for-vs-code-0.1.1.vsix`. PHP with ZipArchive and SimpleXML is required by `verify:vsix`.
+`compile` generates Ajv standalone validators from the committed Core schemas in `dist/validators/`, typechecks/compiles TypeScript, and bundles `src/extension.ts` with esbuild. The extension ships the generated validators and their runtime helpers. The Ajv compiler and its URI resolver are build-time code. `package` invokes `vsce package --no-dependencies` and automatically runs `vscode:prepublish` → `compile`. The output is `sillbeam-for-vs-code-0.1.2.vsix`. PHP with ZipArchive and SimpleXML is required by `verify:vsix`.
 
 The bundle includes runtime dependencies and generated validators. The VS Code host provides the `vscode` module. `.vscodeignore` is an allowlist: manifest, English README, changelog, license/notices, icon/SVG, localization and `dist/extension.js`. Sources, source maps, tests, fixtures, caches, local artifacts and historical docs are excluded. The German README and detailed docs remain repository documentation linked from the English README. `verify:vsix` requires the exact 14-entry archive (including two VSIX metadata entries), checks identity/engine, integrity, local file equality and license coverage for bundled dependencies.
 

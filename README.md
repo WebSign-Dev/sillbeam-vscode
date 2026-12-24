@@ -50,16 +50,16 @@ Try the example yourself with the [Playground quick start](https://github.com/We
 
 ## Install
 
-Install the published version (0.1.1) from the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=WebSign-Dev.sillbeam-for-vs-code) or by extension ID:
+Install the published extension from the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=WebSign-Dev.sillbeam-for-vs-code) or by extension ID:
 
 ```sh
 code --install-extension WebSign-Dev.sillbeam-for-vs-code
 ```
 
-[GitHub Releases](https://github.com/WebSign-Dev/sillbeam-vscode/releases) provides release notes through v0.1.0. To install this checkout, [build a local VSIX](docs/development.md) and open **Extensions → … → Install from VSIX…**, or run:
+See [GitHub Releases](https://github.com/WebSign-Dev/sillbeam-vscode/releases) for releases published there. To try the 0.1.2 source checkout, [build a local VSIX](docs/development.md) and open **Extensions → … → Install from VSIX…**, or run:
 
 ```sh
-code --install-extension sillbeam-for-vs-code-0.1.1.vsix
+code --install-extension sillbeam-for-vs-code-0.1.2.vsix
 ```
 
 ### Requirements
@@ -112,7 +112,7 @@ The extension sends no telemetry, makes no network requests and uploads no sourc
 | --- | --- |
 | [User guide and troubleshooting](docs/user-guide.md) | [Development, tests and packaging](docs/development.md) |
 | [Core documentation](https://docs.sillbeam.dev/) | [Extension architecture](docs/architecture.md) |
-| [Release notes](docs/releases/v0.1.1.md) · [Changelog](CHANGELOG.md) | [Core integration and schemas](docs/reference/README.md) |
+| [Release notes](docs/releases/v0.1.2.md#english) · [Changelog](CHANGELOG.md) | [Core integration and schemas](docs/reference/README.md) |
 | [Report an issue](https://github.com/WebSign-Dev/sillbeam-vscode/issues) | [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) |
 
 ## License

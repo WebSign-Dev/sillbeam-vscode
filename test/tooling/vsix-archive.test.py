@@ -11,7 +11,8 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 
 SCRIPT = Path("scripts/unpack-vsix-artifact.py").resolve()
-VSIX = "sillbeam-for-vs-code-0.1.1.vsix"
+MANIFEST = json.loads(Path("package.json").read_text(encoding="utf-8"))
+VSIX = f"{MANIFEST['name']}-{MANIFEST['version']}.vsix"
 PACKAGE = b"sample VSIX bytes"
 DIGEST = hashlib.sha256(PACKAGE).hexdigest()
 SIDECAR = f"{DIGEST}  {VSIX}\n".encode("ascii")
@@ -25,7 +26,7 @@ class ArchiveTest(unittest.TestCase):
         self.download = self.root / "download"
         self.download.mkdir()
         (self.root / "package.json").write_text(json.dumps({
-            "name": "sillbeam-for-vs-code", "version": "0.1.1",
+            "name": MANIFEST["name"], "version": MANIFEST["version"],
         }), encoding="utf-8")
 
     def archive(self, entries):

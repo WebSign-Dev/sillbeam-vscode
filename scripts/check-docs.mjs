@@ -93,6 +93,7 @@ for(const file of ['.vscode/launch.json','.vscode/tasks.json','package-lock.json
 const lock = JSON.parse(fs.readFileSync('package-lock.json'));
 assert.equal(lock.name,manifest.name);
 assert.equal(lock.version,manifest.version);
+assert.equal(lock.packages[''].version,manifest.version);
 assert.deepEqual(lock.packages[''].dependencies,manifest.dependencies);
 assert.deepEqual(lock.packages[''].devDependencies,manifest.devDependencies);
 const repository = manifest.repository.url.replace(/\.git$/, '');
