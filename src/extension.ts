@@ -20,6 +20,7 @@ import { AnalysisCoordinator } from "./analysis/AnalysisCoordinator";
 import { DoctorReport, parseDoctor } from "./analysis/ReportParser";
 import { Snapshot } from "./analysis/SnapshotStore";
 import { fingerprint } from "./analysis/Fingerprint";
+import { SourceEvidence } from "./analysis/SourceEvidence";
 import { isRelevantFile } from "./analysis/SourceFiles";
 import { configurationChange, diagnosisLocale, settings } from "./configuration/Settings";
 import { DiagnosticProvider } from "./diagnostics/DiagnosticProvider";
@@ -87,7 +88,7 @@ export class SillbeamController implements vscode.Disposable {
   private rendered?: Snapshot;
   private diagnosisFiles: string[] = [];
   private liveTimer?: NodeJS.Timeout;
-  private sourceDirectories: readonly string[] = [];
+  private sourceEvidence?: SourceEvidence;
   private rescanTimer?: NodeJS.Timeout;
   private disposed = false;
   private resolving = 0;
@@ -99,9 +100,9 @@ export class SillbeamController implements vscode.Disposable {
         const language = this.config().language;
         const client = this.client(app);
         await client.verifyPhp(app, signal);
-        const directories = new Set<string>();
-        const before = await fingerprint(app, signal, directories);
-        if (!signal.aborted) this.sourceDirectories = [...directories];
+        const evidence = new SourceEvidence();
+        const before = await fingerprint(app, signal, evidence);
+        if (!signal.aborted) this.sourceEvidence = evidence;
         const result = await runArchitectureCheck(
           app.version,
           diagnosisLocale(language, vscode.env.language),
@@ -173,6 +174,9 @@ export class SillbeamController implements vscode.Disposable {
       }),
       vscode.workspace.onDidGrantWorkspaceTrust(() => {
         void this.reload();
+      }),
+      vscode.workspace.onDidDeleteFiles(({ files }) => {
+        for (const uri of files) this.sourceChanged(uri, false, true);
       }),
       vscode.workspace.onDidChangeConfiguration((e) => {
         const app = this.coordinator.application;
@@ -259,7 +263,7 @@ export class SillbeamController implements vscode.Disposable {
     const controller = new AbortController();
     this.detection = controller;
     this.cancel();
-    this.sourceDirectories = [];
+    this.sourceEvidence = undefined;
     this.coordinator.setApplication(undefined);
     this.doctor = undefined;
     this.clearGraph();
@@ -364,17 +368,25 @@ export class SillbeamController implements vscode.Disposable {
     if (!app) throw new Error(t("Select a Sillbeam application"));
     return app;
   }
-  private relevant(uri: vscode.Uri, deleted = false): boolean {
+  private relevant(uri: vscode.Uri): boolean {
     const app = this.coordinator.application;
     if (!app || uri.scheme !== "file" || !inside(app.root, uri.fsPath))
       return false;
-    // VS Code can report a single deletion for a whole tree, after its files are gone.
-    return isRelevantFile(app, uri.fsPath) ||
-      (deleted && this.sourceDirectories.some((dir) => inside(uri.fsPath, dir)));
+    return isRelevantFile(app, uri.fsPath);
+  }
+
+  private forgetDeletedSources(uri: vscode.Uri): boolean {
+    const app = this.coordinator.application;
+    if (!app || uri.scheme !== "file" || !inside(app.root, uri.fsPath)) return false;
+    if (!this.sourceEvidence) return isRelevantFile(app, uri.fsPath);
+    // Explorer and the disk watcher may report the same deletion. Each file
+    // counted in this analysis can invalidate it once, even in a deleted tree.
+    const relative = path.relative(app.root, uri.fsPath);
+    return this.sourceEvidence.forget(relative ? relative.split(path.sep) : []);
   }
 
   private sourceChanged(uri: vscode.Uri, changed = false, deleted = false): void {
-    if (this.disposed || !this.relevant(uri, deleted)) return;
+    if (this.disposed || !(deleted ? this.forgetDeletedSources(uri) : this.relevant(uri))) return;
     if (
       changed &&
       vscode.workspace.textDocuments.some(
@@ -382,6 +394,10 @@ export class SillbeamController implements vscode.Disposable {
       )
     )
       return;
+    if (!deleted && this.sourceEvidence && this.coordinator.application) {
+      const relative = path.relative(this.coordinator.application.root, uri.fsPath);
+      this.sourceEvidence.add(relative.split(path.sep));
+    }
     this.invalidate();
     if (this.config().automatic)
       this.coordinator.request(this.config().debounceMs);
@@ -403,7 +419,7 @@ export class SillbeamController implements vscode.Disposable {
         watcher,
         watcher.onDidChange((uri) => this.sourceChanged(uri, true)),
         watcher.onDidCreate((uri) => this.sourceChanged(uri)),
-        watcher.onDidDelete((uri) => this.sourceChanged(uri)),
+        watcher.onDidDelete((uri) => this.sourceChanged(uri, false, true)),
       ],
     };
   }
