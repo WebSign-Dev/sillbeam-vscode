@@ -1,3 +1,17 @@
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+
+export function parseDevToolsActivePort(contents: string): string {
+  const [port, browserPath, ...remainingLines] = contents.replace(/\r?\n$/, "").split(/\r?\n/);
+  if (
+    remainingLines.length || !/^[1-9]\d{0,4}$/.test(port) || Number(port) > 65535 ||
+    !/^\/devtools\/browser\/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(browserPath)
+  ) {
+    throw new Error("Invalid DevToolsActivePort in the isolated VS Code profile");
+  }
+  return `ws://127.0.0.1:${port}${browserPath}`;
+}
+
 /** Test-only localhost connection to the actual Electron workbench. */
 export class ElectronCdp {
   private sequence = 0;
@@ -41,10 +55,10 @@ export class ElectronCdp {
     });
   }
   static async connect(): Promise<ElectronCdp> {
-    const version = (await (
-      await fetch("http://127.0.0.1:9239/json/version")
-    ).json()) as { webSocketDebuggerUrl: string };
-    const socket = new WebSocket(version.webSocketDebuggerUrl);
+    const userData = process.env.SILLBEAM_TEST_USER_DATA;
+    if (!userData) throw new Error("Missing isolated VS Code profile for Electron CDP");
+    const activePort = await readFile(path.join(userData, "DevToolsActivePort"), "utf8");
+    const socket = new WebSocket(parseDevToolsActivePort(activePort));
     await new Promise<void>((resolve, reject) => {
       socket.addEventListener("open", () => resolve(), { once: true });
       socket.addEventListener(

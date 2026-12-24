@@ -72,6 +72,8 @@ async function main() {
     process.argv.find((a) => a.startsWith("--locale="))?.slice(9) ??
     process.env.SILLBEAM_TEST_LOCALE;
   const userData = path.join(profile, "user");
+  const cdpEnabled = !restricted &&
+    (process.env.SILLBEAM_VISUAL_QA === "1" || architectureVisual || multiRoot || (live && !installed));
   if (restricted) {
     mkdirSync(path.join(userData, "User"), { recursive: true });
     writeFileSync(
@@ -102,6 +104,7 @@ async function main() {
     ? path.join(workspace, live ? "bin/console" : "backend/bin/console")
     : undefined;
   let originalConsole: string | undefined;
+  const cdpHome = path.join(profile, "home");
   const options = {
     extensionDevelopmentPath: installed
       ? path.join(extensionDevelopmentPath, "test/install-harness")
@@ -128,6 +131,7 @@ async function main() {
       ? { vscodeExecutablePath: executable }
       : { version: "1.144.0" }),
     extensionTestsEnv: {
+      ...(cdpEnabled ? { [process.platform === "win32" ? "USERPROFILE" : "HOME"]: cdpHome } : {}),
       SILLBEAM_TEST_LOCALE: testLocale ?? "en",
       SILLBEAM_INSTALLED_LIVE: live ? "1" : "0",
       SILLBEAM_TEST_USER_DATA: userData,
@@ -140,13 +144,6 @@ async function main() {
       "--no-sandbox",
       "--disable-gpu",
       "--locale=" + (testLocale ?? "en"),
-      ...((process.env.SILLBEAM_VISUAL_QA === "1" || architectureVisual || multiRoot || (live && !installed)) &&
-      !restricted
-        ? [
-            "--remote-debugging-port=9239",
-            "--remote-debugging-address=127.0.0.1",
-          ]
-        : []),
       ...(restricted ? [] : ["--disable-workspace-trust"]),
       "--skip-welcome",
       "--skip-release-notes",
@@ -155,6 +152,12 @@ async function main() {
     ],
   };
   try {
+    if (cdpEnabled) {
+      // VS Code reads runtime arguments from the home directory before opening user data.
+      const runtimeArgs = path.join(cdpHome, ".vscode");
+      mkdirSync(runtimeArgs, { recursive: true });
+      writeFileSync(path.join(runtimeArgs, "argv.json"), JSON.stringify({ "remote-debugging-port": "0" }));
+    }
     if (countedConsole) {
       originalConsole = readFileSync(countedConsole, "utf8");
       writeFileSync(countedConsole, originalConsole.replace(

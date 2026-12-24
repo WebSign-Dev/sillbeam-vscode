@@ -68,6 +68,8 @@ The [historical and final shared consumer reports](../test/core-contracts/README
 
 Host tests use a real VS Code 1.144.0 download and isolated profiles. Linux desktop tests require a display; CI prefixes host commands with `xvfb-run -a`. Installed-package tests exercise installation, Core, Doctor, graph and removal in those isolated profiles.
 
+Tests that drive the workbench through Chromium DevTools configure `remote-debugging-port` in the test host's isolated `argv.json`. Electron chooses a free loopback port. The test reads the browser endpoint from its own profile's `DevToolsActivePort` file. Restricted Mode tests leave the debugger disabled.
+
 ## CI and release flow
 
 The [release workflow](../.github/workflows/release-check.yml) runs only for pushes to `dev`/`main` and pull requests targeting those branches. Version branches and tag pushes do not start CI.
