@@ -58,6 +58,10 @@ try {
 
     $package = json_decode($entries['extension/package.json'], true, flags: JSON_THROW_ON_ERROR);
     requireCondition(
+        !isset($package['imports']['#core-report-validators']) && !isset($package['imports']['#core-live-validators']),
+        'Build-only validator mappings must stay out of the VSIX manifest.',
+    );
+    requireCondition(
         $package['publisher'] === $publisher && $package['name'] === $name && $package['version'] === $version
         && $package['engines']['vscode'] === $engine && $package['main'] === './dist/extension.js'
         && $package['license'] === 'MIT' && $package['icon'] === 'resources/icon.png' && $package['l10n'] === './l10n'
@@ -88,6 +92,15 @@ try {
         'Packaged homepage metadata differs from the extension homepage.',
     );
 
+    $bundle = $entries['extension/dist/extension.js'];
+    requireCondition(!str_contains($bundle, '//# sourceMappingURL='), 'Release bundle refers to a source map.');
+    requireCondition(!preg_match('~require\\(["\x27]#core-(?:report|live)-validators["\x27]\\)~', $bundle), 'The release must include its standalone validators.');
+    preg_match_all('~^// (?:[^\n]*/)?node_modules/((?:@[^/]+/)?[^/\n]+)/~m', $bundle, $matches);
+    $dependencies = array_unique($matches[1]);
+    requireCondition(in_array('ajv-formats', $dependencies, true) && in_array('saxes', $dependencies, true), 'Expected bundled dependencies are missing.');
+    requireCondition(!in_array('fast-uri', $dependencies, true), 'The release must use standalone validators without fast-uri.');
+    requireCondition(!preg_match('~^// [^\n]*node_modules/ajv/dist/(?:compile/|core\.js)~m', $bundle), 'The Ajv compiler must stay out of the release bundle.');
+
     foreach ([
         'package.json', 'package.nls.json', 'package.nls.de.json', 'THIRD_PARTY_NOTICES.md',
         'resources/icon.png', 'resources/sillbeam.svg', 'l10n/bundle.l10n.json',
@@ -117,11 +130,6 @@ try {
         }
     }
     requireCondition(str_contains($entries['extension/changelog.md'], "## $version"), 'Packaged changelog does not cover the manifest version.');
-    $bundle = $entries['extension/dist/extension.js'];
-    requireCondition(!str_contains($bundle, '//# sourceMappingURL='), 'Release bundle refers to a source map.');
-    preg_match_all('~^// (?:[^\n]*/)?node_modules/((?:@[^/]+/)?[^/\n]+)/~m', $bundle, $matches);
-    $dependencies = array_unique($matches[1]);
-    requireCondition(in_array('ajv-formats', $dependencies, true) && in_array('saxes', $dependencies, true), 'Expected bundled dependencies are missing.');
     $headings = preg_split('/\R/', $entries['extension/THIRD_PARTY_NOTICES.md']);
     foreach ($dependencies as $dependency) {
         requireCondition(in_array("## $dependency", $headings, true), "Missing third-party notice: $dependency");

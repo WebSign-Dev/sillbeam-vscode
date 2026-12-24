@@ -6,4 +6,5 @@ import "../dist/test/unit/graph.test.js";
 import "../dist/test/unit/fingerprint.test.js";
 import "../dist/test/unit/vscode-launch.test.js";
 import "../dist/test/unit/core-contracts.test.js";
+import "../dist/test/unit/schema-validation.test.js";
 import "../dist/test/unit/source-evidence.test.js";

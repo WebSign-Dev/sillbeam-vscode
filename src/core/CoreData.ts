@@ -1,9 +1,6 @@
-import Ajv2020 from "ajv/dist/2020";
-import addFormats from "ajv-formats";
 import type { ValidateFunction } from "ajv";
-import capabilitiesSchema from "../../docs/reference/core-data/core-data-capabilities.v1.schema.json";
-import commonSchema from "../../docs/reference/core-data/core-data-common.v1.schema.json";
-import liveSchema from "../../docs/reference/core-data/core-data-live.v1.schema.json";
+import { validateCapabilities, validateLive } from "#core-live-validators";
+import { formatSchemaErrors } from "../validation/SchemaErrors";
 import {
   parseArchitecture,
   type ArchitectureReport,
@@ -12,7 +9,7 @@ import {
 import type { ProcessResult } from "./CoreCliClient";
 
 type DomainStatus = "complete" | "partial" | "unavailable" | "not_collected";
-interface Capabilities {
+export interface Capabilities {
   available_locales: string[];
   default_locale: string;
   profiles: {
@@ -95,12 +92,6 @@ export interface CoreLiveDocument {
   };
 }
 
-const ajv = new Ajv2020({ strict: false });
-addFormats(ajv);
-ajv.addSchema(commonSchema);
-const validateCapabilities = ajv.compile<Capabilities>(capabilitiesSchema);
-const validateLive = ajv.compile<CoreLiveDocument>(liveSchema);
-
 function readDocument<T>(label: string, result: ProcessResult, validate: ValidateFunction<T>): T {
   let value: unknown;
   try {
@@ -109,7 +100,7 @@ function readDocument<T>(label: string, result: ProcessResult, validate: Validat
     throw new Error(`Invalid ${label} JSON (exit ${result.exitCode})`);
   }
   if (!validate(value))
-    throw new Error(`Invalid ${label} schema: ${ajv.errorsText(validate.errors)}`);
+    throw new Error(`Invalid ${label} schema: ${formatSchemaErrors(validate.errors)}`);
   return value;
 }
 
