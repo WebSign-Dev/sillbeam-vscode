@@ -1,6 +1,6 @@
 # Development, tests and packaging — v0.1.1
 
-Use Node.js 22.13 or later in the Node 22 line (CI pins 22.23.5), npm and the committed `package-lock.json`. Runtime requirements for users are in the [README](../README.md). Fixture setup additionally needs Git, Composer, PHP >= 8.4.1 and access to locked Composer sources; CI uses PHP 8.5 and Composer 2.11.2. The Live setup uses `tar` and a local Core checkout containing the pinned revision.
+Use Node.js 22.13 or later in the Node 22 line (CI pins 22.23.5), npm and the committed `package-lock.json`. Runtime requirements for users are in the [README](../README.md). Fixture setup additionally needs Git, Composer, PHP >= 8.4.1 and access to locked Composer sources; CI uses PHP 8.5 and Composer 2.11.2. The Live setup accepts a local Core checkout containing the pinned revision.
 
 ## Repository layout
 
@@ -41,6 +41,8 @@ npm run fixture:live
 The legacy script creates ignored `.test-workspace/backend` and `.test-workspace/app` from `test/fixture` with Core v0.3.0 at revision `5a6694c5a06fb78adc08ab61215922e953a9368d`. The Live script creates `.test-workspace/core-v0.4-release` using `test/fixture-live` with published Core v0.4.0 at `d6682ed0d5b867ea923eef14320d2a3bf6bc26fa`.
 
 Both scripts install from their own lockfile with Composer, with scripts and plugins disabled. They verify installed package versions and references against the whole runtime lock and write the accepted revision to `.core-revision`. To reuse a vendor directory, set `SILLBEAM_VENDOR_CACHE` for Legacy or `SILLBEAM_LIVE_VENDOR_CACHE` for Live to the relevant vendor path. If `SILLBEAM_CORE_REPOSITORY` is set, the Live script also compares the installed package manifest to the pinned revision in that checkout. Keep working files outside these disposable fixture directories.
+
+On Windows, the fixture runner starts `composer.exe` directly or passes a `composer.phar` found on `PATH` to `php.exe`. Composer-Setup and setup-php place the PHAR beside their batch wrapper. For a PHAR elsewhere, set `SILLBEAM_COMPOSER_PHAR` to its absolute path and make `php.exe` available on `PATH`. The fixture runner passes arguments without a command shell.
 
 The fixture lockfiles use FrameworkBundle and HTTP Kernel 7.4. The patched HTTP Kernel 8.1 line requires FrameworkBundle 8.1, so HTTP Kernel follows FrameworkBundle on 7.4. Other previously mixed Symfony component lines are retained.
 

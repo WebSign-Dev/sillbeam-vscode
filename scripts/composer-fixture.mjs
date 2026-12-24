@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
+import { composerCommand } from "./composer-command.mjs";
 
 const baseFixture = path.resolve("test/fixture");
 const workspace = path.resolve(".test-workspace");
@@ -44,10 +45,11 @@ export async function prepareComposerFixture({ name, fixture = baseFixture, vers
     if (cache) {
       await fs.cp(cache, vendor, { recursive: true, dereference: true });
     } else {
-      execFileSync("composer", ["install", "--no-interaction", "--no-dev", "--no-scripts", "--no-plugins", "--prefer-dist"], {
+      const { executable, args } = composerCommand(["install", "--no-interaction", "--no-dev", "--no-scripts", "--no-plugins", "--prefer-dist"]);
+      execFileSync(executable, args, {
         cwd: scratch,
         stdio: "inherit",
-        shell: process.platform === "win32",
+        shell: false,
       });
     }
     await verifyInstallation(vendor);
