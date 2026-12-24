@@ -70,6 +70,7 @@ export async function run(): Promise<void> {
       const source = vscode.Uri.file(path.join(sourceDir, "UsesTarget.php"));
       const snapshots = controller.coordinator.snapshots;
       const diagnostic = () => vscode.languages.getDiagnostics(source).some(d => d.source === "Sillbeam");
+      const hasExplanation = () => controller.architectureState().explanationPhase === "ready";
       const explorer = vscode.workspace.getConfiguration("explorer");
       const previous = explorer.inspect<boolean>("confirmDelete")?.workspaceValue;
       const trash = async (file: string) => {
@@ -90,7 +91,7 @@ export async function run(): Promise<void> {
         await writeFile(path.join(unrelated, "notes.txt"), "notes");
         await writeModule();
         await controller.runCheck();
-        await until(diagnostic, "finding in disposable source directory");
+        await until(() => diagnostic() && hasExplanation(), "finding and explanation before deletion");
         const before = snapshots.current;
         await trash(unrelated);
         await pause(1000);
@@ -111,7 +112,11 @@ export async function run(): Promise<void> {
           try {
             await remove(target);
             await until(() => cleared, "folder or file deletion cleared snapshot, locations and Problems");
-            await until(() => (snapshots.current?.generation ?? 0) > prior.generation, "automatic reanalysis after deletion");
+            // Legacy explanations verify the source fingerprint independently of Problems.
+            await until(
+              () => (snapshots.current?.generation ?? 0) > prior.generation && hasExplanation(),
+              "settled automatic reanalysis after deletion",
+            );
             // Invalidation and the single debounced analysis request each advance the generation.
             assert.equal(snapshots.current!.generation, prior.generation + 2);
             assert.ok(snapshots.current!.report.valid);
@@ -119,7 +124,7 @@ export async function run(): Promise<void> {
             if (index < deletions.length - 1) {
               if (target === sourceDir) await mkdir(sourceDir);
               await writeModule();
-              await until(diagnostic, "restored finding before the next deletion");
+              await until(() => diagnostic() && hasExplanation(), "restored finding and explanation");
             }
           } finally {
             listener.dispose();
