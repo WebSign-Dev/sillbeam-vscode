@@ -1,6 +1,6 @@
 # Development, tests and packaging — v0.1.1
 
-Use Node.js 22.13 or later in the Node 22 line (CI pins 22.23.5), npm and the committed `package-lock.json`. Runtime requirements for users are in the [README](../README.md). Fixture setup additionally needs Git, Composer, PHP >= 8.4.1 and access to locked Composer sources; CI uses PHP 8.5 and Composer 2.11.2. The Live setup accepts a local Core checkout containing the pinned revision.
+Use Node.js 22.13 or later in the Node 22 line (CI pins 22.23.5), npm and the committed `package-lock.json`. The tooling checks and CI artifact extraction also use Python 3. Runtime requirements for users are in the [README](../README.md). Fixture setup additionally needs Git, Composer, PHP >= 8.4.1 and access to locked Composer sources; CI uses PHP 8.5 and Composer 2.11.2. The Live setup accepts a local Core checkout containing the pinned revision.
 
 ## Repository layout
 
@@ -82,7 +82,7 @@ The [release workflow](../.github/workflows/release-check.yml) runs only for pus
 
 A fast documentation/metadata job runs `check:docs` and tooling regression tests without Core fixtures or required network-dependent link checks. Badge availability is checked separately in a non-blocking step. Runtime dependency audits are required; the full development audit is informational.
 
-The main stage builds **one** VSIX on Ubuntu after functional checks succeed, verifies packaged documentation, runs package regression tests and records SHA-256. All three operating systems download that exact `candidate-vsix` artifact (retained for seven days), verify its digest against the build job output, and install/exercise/uninstall it against both Core baselines. Compiling the test harness does not rebuild the VSIX.
+The main stage builds **one** VSIX on Ubuntu after functional checks succeed, verifies packaged documentation, runs package regression tests and records SHA-256. All three operating systems download the digest-verified `candidate-vsix` archive (retained for seven days) into an empty directory. Extraction accepts only the expected regular VSIX and checksum files and checks them against the build job's SHA-256. Each platform installs, exercises and uninstalls the same VSIX against both Core baselines. Compiling the test harness does not rebuild the VSIX.
 
 Only a successful **push to `main`** reaches the final artifact job. It verifies the digest again, requires successful `dev` push CI for the commit being merged, and preserves the package and checksum as `release-vsix-<commit>` for 90 days. All jobs have read-only repository access. The CI creates no tags, releases or publications.
 
