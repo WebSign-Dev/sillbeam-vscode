@@ -1,6 +1,6 @@
 # Development, tests and packaging — v0.1.1
 
-Use Node.js 22 (CI pins 22.23.5), npm and the committed `package-lock.json`. Runtime requirements for users are in the [README](../README.md). Fixture setup additionally needs Git, Composer, PHP >= 8.4.1 and access to locked Composer sources; CI uses PHP 8.5 and Composer 2.11.2. The Live setup uses `tar` and a local Core checkout containing the pinned revision.
+Use Node.js 22.13 or later in the Node 22 line (CI pins 22.23.5), npm and the committed `package-lock.json`. Runtime requirements for users are in the [README](../README.md). Fixture setup additionally needs Git, Composer, PHP >= 8.4.1 and access to locked Composer sources; CI uses PHP 8.5 and Composer 2.11.2. The Live setup uses `tar` and a local Core checkout containing the pinned revision.
 
 ## Repository layout
 
