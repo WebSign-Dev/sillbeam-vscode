@@ -166,7 +166,11 @@ export async function run(): Promise<void> {
         assert.ok(hovers?.length);
         const hoverText = hovers
           .flatMap((h) => h.contents)
-          .map((c) => (typeof c === "string" ? c : "value" in c ? c.value : ""))
+          .map((content) => {
+            if (typeof content === "string") return content;
+            assert.ok(content instanceof vscode.MarkdownString);
+            return content.value;
+          })
           .join("\n");
         assert.match(hoverText.replaceAll("\\_", "_"), /undeclared_dependency/);
         assert.match(hoverText, /Sillbeam/);
