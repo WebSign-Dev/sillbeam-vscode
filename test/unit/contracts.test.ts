@@ -140,6 +140,36 @@ test("bounded recursive multi-root discovery with custom vendor and ignored dirs
   await symlink(root, path.join(root, "cycle"), process.platform === "win32" ? "junction" : "dir");
   assert.equal((await discoverApplications([root])).applications.length, 5);
 });
+test("discovery visits depth eight and reports omitted children at depth nine", async (t) => {
+  const root = await realpath(await mkdtemp(path.join(os.tmpdir(), "sillbeam-depth-")));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const depthEight = path.join(root, "1/2/3/4/5/6/7/8");
+  const depthNine = path.join(depthEight, "9");
+  await app(depthNine);
+  const truncated = await discoverApplications([root]);
+  assert.deepEqual(truncated.applications, []);
+  assert.match(truncated.limits.join("\n"), /depth 8.*applicationRoot/);
+  await app(depthEight);
+  assert.deepEqual((await discoverApplications([root])).applications.map(({ root }) => root), [depthEight]);
+  assert.equal((await detectCore(depthNine)).application?.root, depthNine);
+});
+test("detection distinguishes missing dependencies, invalid metadata and missing console", async (t) => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "sillbeam-installation-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const manifest = path.join(root, "composer.json");
+  await writeFile(manifest, JSON.stringify({ require: { "websign-dev/sillbeam-core": "0.3.0" } }));
+  assert.match((await detectCore(root)).reason!, /composer install/);
+  await writeFile(manifest, "{}");
+  await writeFile(path.join(root, "composer.lock"), JSON.stringify({
+    packages: [{ name: "websign-dev/sillbeam-core", version: "v0.3.0" }],
+  }));
+  assert.match((await detectCore(root)).reason!, /composer install/);
+  await app(root);
+  await rm(path.join(root, "bin", "console"));
+  assert.match((await detectCore(root)).reason!, /bin\/console is missing/);
+  await writeFile(path.join(root, "vendor", "composer", "installed.json"), "{");
+  assert.match((await detectCore(root)).reason!, /Composer installation metadata/);
+});
 test("locations verify canonical paths, reject escapes and preserve 1-based lines", async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), "sillbeam-location-"));
   await writeFile(path.join(root, "a.php"), "one\ntwo\n");

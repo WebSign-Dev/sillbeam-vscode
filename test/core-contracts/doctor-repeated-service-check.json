@@ -1,0 +1,55 @@
+{
+    "schema_version": 1,
+    "status": "not verified",
+    "exit_code": 2,
+    "summary": {
+        "verified": 4,
+        "action required": 2,
+        "not verified": 1
+    },
+    "checks": [
+        {
+            "id": "bundle.registration",
+            "status": "verified",
+            "description": "Bundle registration",
+            "detail": ""
+        },
+        {
+            "id": "console.adapter",
+            "status": "verified",
+            "description": "Console adapter",
+            "detail": ""
+        },
+        {
+            "id": "configuration.loading",
+            "status": "verified",
+            "description": "Configuration loading convention",
+            "detail": ""
+        },
+        {
+            "id": "routing.import",
+            "status": "action required",
+            "description": "Route import",
+            "detail": "Add exactly one import in config/routes/sillbeam.yaml (or existing config/routes.yaml): sillbeam: { resource: ., type: sillbeam }. Preserve existing routes; do not duplicate an import installed by Flex."
+        },
+        {
+            "id": "discovery.configuration",
+            "status": "verified",
+            "description": "Discovery configuration",
+            "detail": ""
+        },
+        {
+            "id": "services.imports",
+            "status": "action required",
+            "description": "Service imports",
+            "detail": "config/services.yaml: App\\ overlaps discovery areas. These imports can bypass activation. Exclude complete module and Project discovery areas from Symfony resource imports; let Sillbeam register their services. Add these paths to this import's existing exclude list: %kernel.project_dir%/src/Module/, %kernel.project_dir%/src/Project/. Preserve existing exclusions and explicit services. Additional unresolved configuration may override these declarations; verify effective imports manually."
+        },
+        {
+            "id": "services.imports",
+            "status": "not verified",
+            "description": "Service imports",
+            "detail": "Manually check unresolved service resources, excludes, imports and overrides against module/Project areas."
+        }
+    ],
+    "errors": []
+}

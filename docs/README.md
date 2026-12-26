@@ -1,13 +1,13 @@
-# Documentation — v0.1.1
+# Documentation — v0.1.2
 
-[Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=WebSign-Dev.sillbeam-for-vs-code) · [Sillbeam](https://www.sillbeam.dev/) · [Core documentation](https://docs.sillbeam.dev/)
+[Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=WebSign-Dev.sillbeam-for-vs-code) · [Sillbeam](https://sillbeam.dev/) · [Core documentation](https://docs.sillbeam.dev/)
 
 ## Users
 
 - [English overview and all settings](../README.md)
 - [Deutsche Übersicht und Einstellungen](../README.de.md)
 - [User guide and troubleshooting](user-guide.md)
-- [Release notes](releases/v0.1.1.md)
+- Release notes · [v0.1.2](releases/v0.1.2.md) · [v0.1.1](releases/v0.1.1.md) · [v0.1.0](releases/v0.1.0.md)
 - [Security and local data handling](../SECURITY.md)
 
 ## Developers and contracts

@@ -1,0 +1,49 @@
+{
+    "schema_version": 1,
+    "status": "verified",
+    "exit_code": 0,
+    "summary": {
+        "verified": 6,
+        "action required": 0,
+        "not verified": 0
+    },
+    "checks": [
+        {
+            "id": "bundle.registration",
+            "status": "verified",
+            "description": "Bundle registration",
+            "detail": ""
+        },
+        {
+            "id": "console.adapter",
+            "status": "verified",
+            "description": "Console adapter",
+            "detail": ""
+        },
+        {
+            "id": "configuration.loading",
+            "status": "verified",
+            "description": "Configuration loading convention",
+            "detail": ""
+        },
+        {
+            "id": "routing.import",
+            "status": "verified",
+            "description": "Route import",
+            "detail": ""
+        },
+        {
+            "id": "discovery.configuration",
+            "status": "verified",
+            "description": "Discovery configuration",
+            "detail": ""
+        },
+        {
+            "id": "services.imports",
+            "status": "verified",
+            "description": "Service imports",
+            "detail": ""
+        }
+    ],
+    "errors": []
+}

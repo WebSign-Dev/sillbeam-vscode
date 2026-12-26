@@ -163,8 +163,8 @@ sys.stdout.buffer.write(r.stdout);sys.stderr.buffer.write(r.stderr);sys.exit(r.r
       const provider = new HoverProvider(c().diagnostics, () => snapshot);
       const hover = provider.provideHover(document, new vscode.Position(2, 0))!;
       for (const content of hover.contents) {
-        assert.ok(typeof content !== "string" && "value" in content);
-        const md = content as vscode.MarkdownString;
+        assert.ok(content instanceof vscode.MarkdownString);
+        const md = content;
         assert.equal(md.isTrusted, false);
         assert.equal(md.supportHtml, false);
         assert.ok(!md.value.includes(finding.message));
@@ -195,7 +195,11 @@ sys.stdout.buffer.write(r.stdout);sys.stderr.buffer.write(r.stderr);sys.exit(r.r
       );
       const values = actual
         .flatMap((h) => h.contents)
-        .map((m) => (typeof m === "string" ? m : "value" in m ? m.value : ""))
+        .map((content) => {
+          if (typeof content === "string") return content;
+          assert.ok(content instanceof vscode.MarkdownString);
+          return content.value;
+        })
         .join("");
       assert.ok(!values.includes(finding.message));
       assert.ok(values.includes("AModule"));

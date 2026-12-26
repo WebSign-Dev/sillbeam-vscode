@@ -70,6 +70,7 @@ export async function run(): Promise<void> {
       const source = vscode.Uri.file(path.join(sourceDir, "UsesTarget.php"));
       const snapshots = controller.coordinator.snapshots;
       const diagnostic = () => vscode.languages.getDiagnostics(source).some(d => d.source === "Sillbeam");
+      const hasExplanation = () => controller.architectureState().explanationPhase === "ready";
       const explorer = vscode.workspace.getConfiguration("explorer");
       const previous = explorer.inspect<boolean>("confirmDelete")?.workspaceValue;
       const trash = async (file: string) => {
@@ -90,13 +91,18 @@ export async function run(): Promise<void> {
         await writeFile(path.join(unrelated, "notes.txt"), "notes");
         await writeModule();
         await controller.runCheck();
-        await until(diagnostic, "finding in disposable source directory");
+        await until(() => diagnostic() && hasExplanation(), "finding and explanation before deletion");
         const before = snapshots.current;
         await trash(unrelated);
         await pause(1000);
         assert.equal(snapshots.current, before, "deleting a directory containing only notes scheduled a check");
 
-        for (const target of [sourceDir, source.fsPath]) {
+        const deletions = [
+          { target: sourceDir, remove: trash },
+          { target: source.fsPath, remove: trash },
+          { target: source.fsPath, remove: (file: string) => rm(file) },
+        ];
+        for (const [index, { target, remove }] of deletions.entries()) {
           const prior = snapshots.current!;
           let cleared = false;
           const listener = controller.architectureView.onDidChange(() => {
@@ -104,15 +110,21 @@ export async function run(): Promise<void> {
               cleared = true;
           });
           try {
-            await trash(target);
+            await remove(target);
             await until(() => cleared, "folder or file deletion cleared snapshot, locations and Problems");
-            await until(() => (snapshots.current?.generation ?? 0) > prior.generation, "automatic reanalysis after deletion");
+            // Legacy explanations verify the source fingerprint independently of Problems.
+            await until(
+              () => (snapshots.current?.generation ?? 0) > prior.generation && hasExplanation(),
+              "settled automatic reanalysis after deletion",
+            );
+            // Invalidation and the single debounced analysis request each advance the generation.
+            assert.equal(snapshots.current!.generation, prior.generation + 2);
             assert.ok(snapshots.current!.report.valid);
             assert.equal(snapshots.current!.report.findings.length, 0);
-            if (target === sourceDir) {
-              await mkdir(sourceDir);
+            if (index < deletions.length - 1) {
+              if (target === sourceDir) await mkdir(sourceDir);
               await writeModule();
-              await until(diagnostic, "restored finding before individual file deletion");
+              await until(() => diagnostic() && hasExplanation(), "restored finding and explanation");
             }
           } finally {
             listener.dispose();
@@ -166,7 +178,11 @@ export async function run(): Promise<void> {
         assert.ok(hovers?.length);
         const hoverText = hovers
           .flatMap((h) => h.contents)
-          .map((c) => (typeof c === "string" ? c : "value" in c ? c.value : ""))
+          .map((content) => {
+            if (typeof content === "string") return content;
+            assert.ok(content instanceof vscode.MarkdownString);
+            return content.value;
+          })
           .join("\n");
         assert.match(hoverText.replaceAll("\\_", "_"), /undeclared_dependency/);
         assert.match(hoverText, /Sillbeam/);

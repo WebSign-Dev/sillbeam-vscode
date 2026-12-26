@@ -1,12 +1,12 @@
-# User guide — v0.1.1
+# User guide — v0.1.x development branch
 
 [Overview, installation and settings](../README.md) · [Core contracts](reference/core-integration.md)
 
 ## Select an application
 
-Discovery reads Composer installation metadata for `websign-dev/sillbeam-core` and requires an in-application `bin/console`. A single application is selected automatically; multiple applications use Quick Pick. The previous application is reused if it still exists. Multi-root workspaces and nested `backend/` or `app/` directories are supported.
+Discovery reads Composer installation metadata for `websign-dev/sillbeam-core` and requires an in-application `bin/console`. A single application is selected automatically. Multiple applications use Quick Pick if no valid selection exists. Cancelling the picker retains a previous selection when it is still valid. Multi-root workspaces and nested `backend/` or `app/` directories are supported.
 
-Use **Sillbeam: Select Application** to change applications and **Sillbeam: Reload** to rediscover them. `sillbeam.applicationRoot` accepts an absolute or folder-relative path inside a canonical workspace folder. Custom Composer vendor directories and installed-package symlinks are supported; recursive discovery does not follow directory symlinks. It stops descending after depth 8 and visits at most 5,000 directories; not every depth-limit hit gets an individual warning.
+Use **Sillbeam: Select Application** to change applications and **Sillbeam: Reload** to rediscover them. `sillbeam.applicationRoot` accepts an absolute or folder-relative path inside a canonical workspace folder. Custom Composer vendor directories and installed-package symlinks are supported. Recursive discovery skips directory symlinks and reports when it stops at depth 8 or 5,000 directories. Set `sillbeam.applicationRoot` to select a deeper application directly.
 
 ## Checks and source changes
 
@@ -42,13 +42,15 @@ Locations retains findings even when no file/line can be verified. Navigation ch
 
 ## Languages
 
-Buttons, commands and status labels use English or German through VS Code localization. `sillbeam.language` controls only Live diagnosis prose. `auto` uses the VS Code language; selection tries the exact advertised locale, its base language, then Core's default. A language-only change refreshes Live results without rediscovery. Legacy CLI explanations remain in the language supplied by that Core command.
+Buttons, commands and status labels use English or German through VS Code localization. `sillbeam.language` controls only Live diagnosis prose. `auto` uses the VS Code language. Locale selection tries the exact advertised locale, its base language, then Core's default. With automatic checks enabled, a language-only change refreshes Live results without rediscovery. In manual mode the status shows that a check is pending and the new locale takes effect when you choose **Run Check**. Legacy CLI explanations remain in the language supplied by that Core command.
 
 ## Troubleshooting
 
 | Symptom | Check |
 | --- | --- |
-| No application | Trust the workspace; install Core with Composer; check `bin/console`, supported metadata and `applicationRoot`; then Reload. |
+| Core listed in Composer but missing from the installation | Run `composer install` in the application directory, then choose **Reload**. |
+| Missing `bin/console` | Check the Symfony application directory and its console entry point, then choose **Reload**. |
+| No selection | Choose **Select Application**. If discovery reached a limit, set `applicationRoot` to the application directory. |
 | PHP execution fails | Set `phpExecutable` to PHP 8.4+ in the extension host's environment, without arguments. |
 | No line markers | Check Locations; the result may lack a verified file/line, the document may be dirty, or the snapshot may be stale. |
 | CLI/schema/locale error | Confirm the Core revision and Live v1 capabilities; the extension does not silently reinterpret invalid Live output as legacy text. |

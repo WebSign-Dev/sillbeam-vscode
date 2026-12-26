@@ -1,7 +1,7 @@
 <a id="readme-top"></a>
 
 <p align="center">
-  <a href="https://www.sillbeam.dev/"><img src="resources/icon.png" width="128" height="128" alt="Sillbeam logo"></a>
+  <a href="https://sillbeam.dev/"><img src="resources/icon.png" width="128" height="128" alt="Sillbeam logo"></a>
 </p>
 
 <div align="center">
@@ -17,7 +17,7 @@
 
 **Understand your Symfony architecture without leaving the editor.**
 
-[**Visual Studio Marketplace**](https://marketplace.visualstudio.com/items?itemName=WebSign-Dev.sillbeam-for-vs-code) · [Deutsch](README.de.md) · [Documentation](docs/README.md) · [Sillbeam](https://www.sillbeam.dev/) · [Report an issue](https://github.com/WebSign-Dev/sillbeam-vscode/issues)
+[**Visual Studio Marketplace**](https://marketplace.visualstudio.com/items?itemName=WebSign-Dev.sillbeam-for-vs-code) · [Deutsch](README.de.md) · [Documentation](docs/README.md) · [Sillbeam](https://sillbeam.dev/) · [Report an issue](https://github.com/WebSign-Dev/sillbeam-vscode/issues)
 
 </div>
 
@@ -46,20 +46,20 @@ In the Symfony example, **Billing** uses **Orders** without declaring it as a de
 
 ![After checking again, Sillbeam reports a valid architecture with zero findings across two modules](docs/media/03-architecture-valid.png)
 
-Try the example yourself with the [Playground quick start (German)](https://github.com/WebSign-Dev/sillbeam-core-playground#schnellstart).
+Try the example yourself with the [Playground quick start](https://github.com/WebSign-Dev/sillbeam-core-playground#quick-start).
 
 ## Install
 
-Open [Sillbeam for VS Code on the Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=WebSign-Dev.sillbeam-for-vs-code), or install by extension ID:
+Install the published extension from the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=WebSign-Dev.sillbeam-for-vs-code) or by extension ID:
 
 ```sh
 code --install-extension WebSign-Dev.sillbeam-for-vs-code
 ```
 
-For a local build, see [development and packaging](docs/development.md). Install the resulting package through **Extensions → … → Install from VSIX…**, or run:
+See [GitHub Releases](https://github.com/WebSign-Dev/sillbeam-vscode/releases) for releases published there. To try the 0.1.2 source checkout, [build a local VSIX](docs/development.md) and open **Extensions → … → Install from VSIX…**, or run:
 
 ```sh
-code --install-extension sillbeam-for-vs-code-0.1.1.vsix
+code --install-extension sillbeam-for-vs-code-0.1.2.vsix
 ```
 
 ### Requirements
@@ -68,7 +68,7 @@ code --install-extension sillbeam-for-vs-code-0.1.1.vsix
 - **PHP 8.4+** and a Symfony application with [Sillbeam Core](https://github.com/WebSign-Dev/sillbeam-core) installed through Composer.
 - A trusted workspace on a real filesystem. PHP and the application must be accessible to the same VS Code extension host.
 
-Core v0.3.x uses architecture JSON and original CLI explanations. The Core v0.4.0 line uses structured **Core Data Live v1** diagnoses. Verification baselines are Core v0.3.0 and a pinned v0.4.x development revision; see [Core compatibility and exact contracts](docs/reference/core-integration.md).
+Core v0.3.x uses architecture JSON and original CLI explanations. Core v0.4.0 uses structured **Core Data Live v1** diagnoses. This development branch tests stable Core v0.3.0 and v0.4.0. [Core compatibility and exact contracts](docs/reference/core-integration.md)
 
 ## Get started
 
@@ -112,7 +112,7 @@ The extension sends no telemetry, makes no network requests and uploads no sourc
 | --- | --- |
 | [User guide and troubleshooting](docs/user-guide.md) | [Development, tests and packaging](docs/development.md) |
 | [Core documentation](https://docs.sillbeam.dev/) | [Extension architecture](docs/architecture.md) |
-| [Release notes](docs/releases/v0.1.1.md) · [Changelog](CHANGELOG.md) | [Core integration and schemas](docs/reference/README.md) |
+| [Release notes](docs/releases/v0.1.2.md#english) · [Changelog](CHANGELOG.md) | [Core integration and schemas](docs/reference/README.md) |
 | [Report an issue](https://github.com/WebSign-Dev/sillbeam-vscode/issues) | [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) |
 
 ## License

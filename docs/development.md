@@ -1,6 +1,6 @@
-# Development, tests and packaging — v0.1.1
+# Development, tests and packaging — v0.1.2
 
-Use Node.js 22 (CI pins 22.23.5), npm and the committed `package-lock.json`. Runtime requirements for users are in the [README](../README.md). Fixture setup additionally needs Git, Composer, PHP >= 8.4.1 and access to locked Composer sources; CI uses PHP 8.5 and Composer 2.11.2. The Live setup uses `tar` and a local Core checkout containing the pinned revision.
+Use Node.js 22.13 or later in the Node 22 line (CI pins 22.23.5), npm and the committed `package-lock.json`. The tooling checks and CI artifact extraction also use Python 3. Runtime requirements for users are in the [README](../README.md). Fixture setup additionally needs Git, Composer, PHP >= 8.4.1 and access to locked Composer sources; CI uses PHP 8.5 and Composer 2.11.2. The Live setup accepts a local Core checkout containing the pinned revision.
 
 ## Repository layout
 
@@ -10,7 +10,7 @@ Use Node.js 22 (CI pins 22.23.5), npm and the committed `package-lock.json`. Run
 | `resources/` | Marketplace/README logo and activity-bar icon |
 | `package.nls*.json`, `l10n/` | Manifest labels and runtime translations in English and German |
 | `docs/` | User, architecture, development, release and Core contract documentation |
-| `docs/reference/*.json`, `docs/reference/core-data/*.json` | Core schemas imported by the runtime parsers and bundled into the extension |
+| `docs/reference/*.json`, `docs/reference/core-data/*.json` | Core schemas used to generate standalone validators for the runtime parsers |
 | `scripts/` | Build, fixture preparation, unit-test runner and VSIX verification |
 | `test/unit/`, `test/integration/` | Unit checks and real VS Code host tests, including visual helpers |
 | `test/fixture/`, `test/fixture-live/`, `test/install-harness/` | Locked Composer inputs and the installed-extension test harness |
@@ -27,20 +27,28 @@ npm run package
 npm run verify:vsix
 ```
 
-`compile` typechecks/compiles TypeScript and bundles `src/extension.ts` with esbuild. `package` invokes `vsce package --no-dependencies` and automatically runs `vscode:prepublish` → `compile`. The output is `sillbeam-for-vs-code-0.1.1.vsix`. PHP with ZipArchive and SimpleXML is required by `verify:vsix`.
+`compile` generates Ajv standalone validators from the committed Core schemas in `dist/validators/`, typechecks/compiles TypeScript, and bundles `src/extension.ts` with esbuild. The extension ships the generated validators and their runtime helpers. The Ajv compiler and its URI resolver are build-time code. `package` invokes `vsce package --no-dependencies` and automatically runs `vscode:prepublish` → `compile`. The output is `sillbeam-for-vs-code-0.1.2.vsix`. PHP with ZipArchive and SimpleXML is required by `verify:vsix`.
 
-The bundle includes runtime dependencies and JSON schemas; `vscode` remains external. `.vscodeignore` is an allowlist: manifest, English README, changelog, license/notices, icon/SVG, localization and `dist/extension.js`. Sources, source maps, tests, fixtures, caches, local artifacts and historical docs are excluded. The German README and detailed docs remain repository documentation linked from the English README. `verify:vsix` requires the exact 14-entry archive (including two VSIX metadata entries), checks identity/engine, integrity, local file equality and license coverage for bundled dependencies.
+The bundle includes runtime dependencies and generated validators. The VS Code host provides the `vscode` module. `.vscodeignore` is an allowlist: manifest, English README, changelog, license/notices, icon/SVG, localization and `dist/extension.js`. Sources, source maps, tests, fixtures, caches, local artifacts and historical docs are excluded. The German README and detailed docs remain repository documentation linked from the English README. `verify:vsix` requires the exact 14-entry archive (including two VSIX metadata entries), checks identity/engine, integrity, local file equality and license coverage for bundled dependencies.
 
 ## Fixtures
 
 ```sh
 npm run fixture
-SILLBEAM_CORE_REPOSITORY=/absolute/path/to/sillbeam-core npm run fixture:live
+npm run fixture:live
 ```
 
-The legacy script creates ignored `.test-workspace/backend` and `.test-workspace/app` from `test/fixture` with the locked Core v0.3.0 revision. `SILLBEAM_VENDOR_CACHE=/absolute/path/to/vendor` can reuse installed dependencies after exact Core revision verification.
+The legacy script creates ignored `.test-workspace/backend` and `.test-workspace/app` from `test/fixture` with Core v0.3.0 at revision `5a6694c5a06fb78adc08ab61215922e953a9368d`. The Live script creates `.test-workspace/core-v0.4-release` using `test/fixture-live` with published Core v0.4.0 at `d6682ed0d5b867ea923eef14320d2a3bf6bc26fa`.
 
-The Live script defaults to `../sillbeam-core`; set `SILLBEAM_CORE_REPOSITORY` to a checkout containing `522511fc4e68a6f163cca72a53c47f35cf3a493c`. It reads a Git archive into the disposable fixture, uses `test/fixture-live` lockfiles and runs Composer without scripts/plugins. It does not change the source Core checkout. Fixture scripts recreate their own target directories; do not put working files there.
+Both scripts install from their own lockfile with Composer, with scripts and plugins disabled. They verify installed package versions and references against the whole runtime lock and write the accepted revision to `.core-revision`. To reuse a vendor directory, set `SILLBEAM_VENDOR_CACHE` for Legacy or `SILLBEAM_LIVE_VENDOR_CACHE` for Live to the relevant vendor path. If `SILLBEAM_CORE_REPOSITORY` is set, the Live script also compares the installed package manifest to the pinned revision in that checkout. Keep working files outside these disposable fixture directories.
+
+On Windows, the fixture runner starts `composer.exe` directly or passes a `composer.phar` found on `PATH` to `php.exe`. Composer-Setup and setup-php place the PHAR beside their batch wrapper. For a PHAR elsewhere, set `SILLBEAM_COMPOSER_PHAR` to its absolute path and make `php.exe` available on `PATH`. The fixture runner passes arguments without a command shell.
+
+The fixture lockfiles use FrameworkBundle and HTTP Kernel 7.4. The patched HTTP Kernel 8.1 line requires FrameworkBundle 8.1, so HTTP Kernel follows FrameworkBundle on 7.4. Other previously mixed Symfony component lines are retained.
+
+For a separate local development rehearsal, prepare a distinct application below `.test-workspace` with Composer metadata for Core's `0.4.x-dev` branch alias. Set `SILLBEAM_LIVE_WORKSPACE` to that directory. To test the existing VSIX, set `SILLBEAM_INSTALLED_DEVELOPMENT_REVISION` to the verified revision in the application's `.core-revision` marker and run `npm run test:vsix:live`. Keep the stable fixtures available for `test:vsix`.
+
+The [historical and final shared consumer reports](../test/core-contracts/README.md) are exercised by `npm run test:unit`. The installed-package tests run the same Billing and Orders sources against each fixture and verify the CLI and IDE transition after adding the dependency.
 
 ## Verification commands
 
@@ -60,6 +68,8 @@ The Live script defaults to `../sillbeam-core`; set `SILLBEAM_CORE_REPOSITORY` t
 
 Host tests use a real VS Code 1.144.0 download and isolated profiles. Linux desktop tests require a display; CI prefixes host commands with `xvfb-run -a`. Installed-package tests exercise installation, Core, Doctor, graph and removal in those isolated profiles.
 
+Tests that drive the workbench through Chromium DevTools configure `remote-debugging-port` in the test host's isolated `argv.json`. Electron chooses a free loopback port. The test reads the browser endpoint from its own profile's `DevToolsActivePort` file. Restricted Mode tests leave the debugger disabled.
+
 ## CI and release flow
 
 The [release workflow](../.github/workflows/release-check.yml) runs only for pushes to `dev`/`main` and pull requests targeting those branches. Version branches and tag pushes do not start CI.
@@ -74,7 +84,7 @@ The [release workflow](../.github/workflows/release-check.yml) runs only for pus
 
 A fast documentation/metadata job runs `check:docs` and tooling regression tests without Core fixtures or required network-dependent link checks. Badge availability is checked separately in a non-blocking step. Runtime dependency audits are required; the full development audit is informational.
 
-The main stage builds **one** VSIX on Ubuntu after functional checks succeed, verifies packaged documentation, runs package regression tests and records SHA-256. All three operating systems download that exact `candidate-vsix` artifact (retained for seven days), verify its digest against the build job output, and install/exercise/uninstall it against both Core baselines. Compiling the test harness does not rebuild the VSIX.
+The main stage builds **one** VSIX on Ubuntu after functional checks succeed, verifies packaged documentation, runs package regression tests and records SHA-256. All three operating systems download the digest-verified `candidate-vsix` archive (retained for seven days) into an empty directory. Extraction accepts only the expected regular VSIX and checksum files and checks them against the build job's SHA-256. Each platform installs, exercises and uninstalls the same VSIX against both Core baselines. Compiling the test harness does not rebuild the VSIX.
 
 Only a successful **push to `main`** reaches the final artifact job. It verifies the digest again, requires successful `dev` push CI for the commit being merged, and preserves the package and checksum as `release-vsix-<commit>` for 90 days. All jobs have read-only repository access. The CI creates no tags, releases or publications.
 
@@ -83,6 +93,20 @@ The dev evidence must match the main commit itself (fast-forward) or the second 
 Tag and release creation are **manual**. After successful dev and main CI, download the matching `release-vsix-<commit>` artifact from the main run. Create the intended version tag at that tested main commit, write the release description and attach the already tested VSIX and checksum. Do not rebuild the package for publication. Update the manifest version, lockfile, changelog and release notes before testing a new version. Existing tags must not be moved. No push to any branch automatically creates a tag, GitHub Release or Marketplace publication.
 
 A configured workflow is not evidence that a revision passed hosted CI. Local checks cannot establish Windows/macOS acceptance or exercise hosted artifact permissions or repository protection rules.
+
+### Native Windows and macOS package checks
+
+Use the candidate's source revision, the same VSIX and its recorded SHA-256 on each native host. Use Windows PowerShell with `Get-FileHash -Algorithm SHA256` or macOS with `shasum -a 256` to verify the VSIX before running the harness. Keep the candidate in the checkout root under the filename produced by `npm run package`.
+
+```sh
+npm ci --ignore-scripts --no-audit
+npm run compile
+npm run fixture
+npm run fixture:live
+npm run test:vsix
+```
+
+The harness uses isolated VS Code profiles for Legacy and Live. Record the OS, VS Code version, fixture revisions, candidate SHA-256 and each result. The current workflow runs the Windows and macOS jobs for `main` pushes and PRs targeting `main`. Pushes and PRs targeting `dev` run the Ubuntu checks.
 
 ## Release review
 

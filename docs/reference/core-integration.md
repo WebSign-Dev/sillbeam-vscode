@@ -1,4 +1,4 @@
-# Core integration and CLI reference — v0.1.0
+# Core integration and CLI reference — v0.1.x development branch
 
 Core is installed by the application, not bundled or installed by this extension. Composer package identity is `websign-dev/sillbeam-core`. All commands run through the configured PHP executable with application-root working directory; console commands append `--no-ansi --no-interaction`.
 
@@ -7,8 +7,7 @@ Core is installed by the application, not bundled or installed by this extension
 `supportsCore` accepts stable semantic versions at or above 0.3.0 (including later major versions) and the literal branch metadata names `dev-v0.4.x` / `dev-dev-v0.4.x`. Other prereleases and arbitrary development branches are rejected. This permissive detector is not a tested compatibility promise.
 
 - Core v0.3.x takes the legacy architecture path. Recorded acceptance: v0.3.0, `5a6694c5a06fb78adc08ab61215922e953a9368d`.
-- Every other accepted version takes the Live path and must advertise Live schema version 1, locale selection, and architecture/diagnostics/references domains. Recorded acceptance: v0.4.x development revision `522511fc4e68a6f163cca72a53c47f35cf3a493c`.
-- A stable Core v0.4.0 tag was not available at recorded acceptance. Compatibility with an untested newer Core depends on its contracts, not only its version string.
+- Every other accepted version takes the Live path and must advertise Live schema version 1, locale selection, and architecture/diagnostics/references domains. The current Live fixture uses stable v0.4.0, `d6682ed0d5b867ea923eef14320d2a3bf6bc26fa`. The [v0.1.0 release notes](../releases/v0.1.0.md) record the earlier development-revision acceptance.
 - The extension checks PHP >= 8.4.0 for architecture runs. The committed fixture lockfiles require >= 8.4.1; CI uses PHP 8.5 and Symfony 7.4. No general Symfony version range is independently guaranteed here.
 
 ## Commands actually used
@@ -30,11 +29,11 @@ Core v0.3.x is never probed with the capabilities command. Unknown commands coul
 
 ## Validation and exits
 
-Legacy architecture uses [schema v1](architecture-report.schema.json): status `valid` / `violations` / `unavailable` must agree with exits 0 / 1 / 2 and with `valid` / `complete`. A valid report cannot contain findings. Original explanations must be non-empty, have the same expected exit and match the saved-source fingerprint.
+Legacy architecture uses [schema v1](architecture-report.schema.json). Status `valid` / `violations` / `unavailable` must agree with exits 0 / 1 / 2 and with `valid` / `complete`. A valid report has no findings. A complete report cannot contain fatal findings. A violation verdict contains at least one finding. Original explanations must be non-empty, have the same expected exit and match the saved-source fingerprint.
 
-Capabilities must exit 0. Live accepts exits 0–3 and validates [Live v1](core-data/core-data-live.v1.schema.json) plus semantic consistency. Expected exit is 2 for unavailable analysis, otherwise 3 for a partial export, otherwise 1 for violations, otherwise 0. Export status, domain completeness, counts, finding indexes and exactly one requested/included locale must agree. Exit 1 is a normal violation result; exit 3 can represent a usable but explicitly partial export. Schema-invalid or inconsistent results are not published as successful snapshots.
+Capabilities must exit 0. Live accepts exits 0–3 and validates [Live v1](core-data/core-data-live.v1.schema.json) plus semantic consistency. Expected exit is 2 for unavailable analysis, then 3 for a partial export, then 1 for violations, then 0 for validity. The extension verifies export completeness, verdict, counts, catalog identities, finding indexes, diagnosis relationships, and the requested locale. Every emitted diagnosis group must have reciprocal findings with matching rule codes and severity. Complete diagnostics always assign each finding to a group. Partial diagnostics may leave findings unassigned and show them separately. A partial export remains visibly incomplete even when the architecture verdict is valid. Inconsistent results are reported as execution errors.
 
-Doctor validates its [schema](doctor-report.schema.json) and matching `exit_code`; `verified`, `action required` and `not verified` are preserved.
+Doctor validates its [schema](doctor-report.schema.json), counts every check including repeated IDs, and verifies the aggregate status and both exit codes. A command error can have zero checks, zero counts and exit 2. A verified report requires at least one verified check.
 
 Graph exits 0/1/2 may yield SVG for valid/violating/incomplete analysis. Exit 3 indicates usage/module-selection failure, exit 4 renderer/output failure; the adapter rejects other codes. Accepted exit status alone is insufficient: file containment, regular-file status, size and SVG safety must also pass.
 

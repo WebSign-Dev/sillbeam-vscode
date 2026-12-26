@@ -1,0 +1,60 @@
+{
+    "schema_version": 1,
+    "status": "valid",
+    "valid": true,
+    "complete": true,
+    "findings": [],
+    "modules": [
+        {
+            "id": "billing",
+            "class": "SillbeamFixture0975a27543a2\\Module\\Billing\\BillingModule",
+            "scope": "shared",
+            "project": null,
+            "enabled": true,
+            "active": true,
+            "inactive_reason": null,
+            "directory": "/contract-fixture/application/src/Module/Billing",
+            "descriptor": "/contract-fixture/application/src/Module/Billing/BillingModule.php",
+            "declared_dependencies": [
+                "SillbeamFixture0975a27543a2\\Module\\Orders\\OrdersModule"
+            ],
+            "observed_dependencies": [
+                "SillbeamFixture0975a27543a2\\Module\\Orders\\OrdersModule"
+            ],
+            "references": [
+                {
+                    "module": "SillbeamFixture0975a27543a2\\Module\\Orders\\OrdersModule",
+                    "class": "SillbeamFixture0975a27543a2\\Module\\Orders\\Order",
+                    "file": "/contract-fixture/application/src/Module/Billing/Invoice.php",
+                    "line": 1
+                }
+            ],
+            "activation_reasons": [
+                "application"
+            ],
+            "controllers": [],
+            "entities": []
+        },
+        {
+            "id": "orders",
+            "class": "SillbeamFixture0975a27543a2\\Module\\Orders\\OrdersModule",
+            "scope": "shared",
+            "project": null,
+            "enabled": true,
+            "active": true,
+            "inactive_reason": null,
+            "directory": "/contract-fixture/application/src/Module/Orders",
+            "descriptor": "/contract-fixture/application/src/Module/Orders/OrdersModule.php",
+            "declared_dependencies": [],
+            "observed_dependencies": [],
+            "references": [],
+            "activation_reasons": [
+                "application",
+                "dependency:SillbeamFixture0975a27543a2\\Module\\Billing\\BillingModule"
+            ],
+            "controllers": [],
+            "entities": []
+        }
+    ],
+    "projects": []
+}

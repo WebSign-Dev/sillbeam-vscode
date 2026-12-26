@@ -1,6 +1,7 @@
 import path from "node:path";
 import { copyFileSync, existsSync, mkdirSync, writeFileSync, readFileSync, mkdtempSync, rmSync, chmodSync, realpathSync } from "node:fs";
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { runTests, downloadAndUnzipVSCode } from "@vscode/test-electron";
 import { resolveTestHostExecutable, vsCodeCliInvocation } from "./vscode-launch";
 
@@ -27,6 +28,8 @@ async function main() {
   let workspaceFile = workspace;
   let folderSettings: string | undefined;
   let previousSettings: Buffer | undefined;
+  let deepFixtureRoot: string | undefined;
+  let depthEight: string | undefined;
   if (multiRoot) {
     workspaceFile = path.join(fixtures, "multi-root.code-workspace");
     writeFileSync(workspaceFile, JSON.stringify({
@@ -41,6 +44,15 @@ async function main() {
     folderSettings = path.join(configDirectory, "settings.json");
     if (existsSync(folderSettings)) previousSettings = readFileSync(folderSettings);
     writeFileSync(folderSettings, JSON.stringify({ "sillbeam.applicationRoot": "missing-application" }));
+    deepFixtureRoot = mkdtempSync(path.join(fixtures, "backend", "discovery-"));
+    depthEight = path.join(deepFixtureRoot, "2", "3", "4", "5", "6", "7", "depth-eight");
+    for (const root of [depthEight, path.join(depthEight, "depth-nine")]) {
+      mkdirSync(path.join(root, "bin"), { recursive: true });
+      writeFileSync(path.join(root, "bin", "console"), "<?php exit(1);");
+      writeFileSync(path.join(root, "composer.json"), JSON.stringify({
+        config: { "vendor-dir": path.join(fixtures, "backend", "vendor") },
+      }));
+    }
   } else {
     mkdirSync(path.join(workspace, ".vscode"), { recursive: true });
     writeFileSync(path.join(workspace, ".vscode/settings.json"), JSON.stringify(workspaceConfig));
@@ -60,6 +72,8 @@ async function main() {
     process.argv.find((a) => a.startsWith("--locale="))?.slice(9) ??
     process.env.SILLBEAM_TEST_LOCALE;
   const userData = path.join(profile, "user");
+  const cdpEnabled = !restricted &&
+    (process.env.SILLBEAM_VISUAL_QA === "1" || architectureVisual || multiRoot || (live && !installed));
   if (restricted) {
     mkdirSync(path.join(userData, "User"), { recursive: true });
     writeFileSync(
@@ -85,6 +99,12 @@ async function main() {
     executable = wrapper;
   }
   const extensions = installed ? path.join(profile, ".install-extensions") : path.join(fixtures, ".extensions");
+  const coreStartLog = path.join(profile, "core-starts.jsonl");
+  const countedConsole = restricted || (live && !installed)
+    ? path.join(workspace, live ? "bin/console" : "backend/bin/console")
+    : undefined;
+  let originalConsole: string | undefined;
+  const cdpHome = path.join(profile, "home");
   const options = {
     extensionDevelopmentPath: installed
       ? path.join(extensionDevelopmentPath, "test/install-harness")
@@ -111,9 +131,12 @@ async function main() {
       ? { vscodeExecutablePath: executable }
       : { version: "1.144.0" }),
     extensionTestsEnv: {
+      ...(cdpEnabled ? { [process.platform === "win32" ? "USERPROFILE" : "HOME"]: cdpHome } : {}),
       SILLBEAM_TEST_LOCALE: testLocale ?? "en",
       SILLBEAM_INSTALLED_LIVE: live ? "1" : "0",
       SILLBEAM_TEST_USER_DATA: userData,
+      SILLBEAM_TEST_CORE_START_LOG: coreStartLog,
+      SILLBEAM_TEST_DEPTH_EIGHT: depthEight ?? "",
     },
     launchArgs: [
       workspaceFile,
@@ -121,13 +144,6 @@ async function main() {
       "--no-sandbox",
       "--disable-gpu",
       "--locale=" + (testLocale ?? "en"),
-      ...((process.env.SILLBEAM_VISUAL_QA === "1" || architectureVisual || (live && !installed)) &&
-      !restricted
-        ? [
-            "--remote-debugging-port=9239",
-            "--remote-debugging-address=127.0.0.1",
-          ]
-        : []),
       ...(restricted ? [] : ["--disable-workspace-trust"]),
       "--skip-welcome",
       "--skip-release-notes",
@@ -136,6 +152,19 @@ async function main() {
     ],
   };
   try {
+    if (cdpEnabled) {
+      // VS Code reads runtime arguments from the home directory before opening user data.
+      const runtimeArgs = path.join(cdpHome, ".vscode");
+      mkdirSync(runtimeArgs, { recursive: true });
+      writeFileSync(path.join(runtimeArgs, "argv.json"), JSON.stringify({ "remote-debugging-port": "0" }));
+    }
+    if (countedConsole) {
+      originalConsole = readFileSync(countedConsole, "utf8");
+      writeFileSync(countedConsole, originalConsole.replace(
+        /^<\?php\r?\n/,
+        "<?php\nfile_put_contents(getenv('SILLBEAM_TEST_CORE_START_LOG'), json_encode(array_slice($argv, 1)).PHP_EOL, FILE_APPEND | LOCK_EX);\n",
+      ));
+    }
     const languagePacks = process.env.SILLBEAM_TEST_LANGUAGE_PACKS;
     if (languagePacks) {
       mkdirSync(userData, { recursive: true });
@@ -159,15 +188,23 @@ async function main() {
     };
     const { version } = JSON.parse(readFileSync(path.join(extensionDevelopmentPath, "package.json"), "utf8"));
     const id = "websign-dev.sillbeam-for-vs-code";
-    console.log(cliRun("--install-extension", path.join(extensionDevelopmentPath, `sillbeam-for-vs-code-${version}.vsix`)));
+    const candidate = path.join(extensionDevelopmentPath, `sillbeam-for-vs-code-${version}.vsix`);
+    const digest = () => createHash("sha256").update(readFileSync(candidate)).digest("hex");
+    const sha256 = digest();
+    console.log(`Installing ${path.basename(candidate)} (SHA-256 ${sha256})`);
+    console.log(cliRun("--install-extension", candidate));
     try {
       await runTests({ ...options, vscodeExecutablePath: vsCode });
     } finally {
       console.log(cliRun("--uninstall-extension", id));
       if (cliRun("--list-extensions").toLowerCase().includes(id))
         throw new Error("Sillbeam remained installed in the isolated profile");
+      if (digest() !== sha256) throw new Error("VSIX changed during the installed test");
     }
   } finally {
+    if (countedConsole && originalConsole !== undefined)
+      writeFileSync(countedConsole, originalConsole);
+    if (deepFixtureRoot) rmSync(deepFixtureRoot, { recursive: true, force: true });
     if (folderSettings) {
       if (previousSettings) writeFileSync(folderSettings, previousSettings);
       else rmSync(folderSettings, { force: true });

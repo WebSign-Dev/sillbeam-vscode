@@ -1,0 +1,211 @@
+{
+    "document_type": "sillbeam_core_data",
+    "schema_version": 1,
+    "profile": "live",
+    "metadata": {
+        "core_version": "development",
+        "analysis_run_id": "c3eb9bf9-41d8-4f3b-a2e5-2ec7466e28b1",
+        "analyzed_at": "2026-12-23T11:42:45Z",
+        "duration_ms": 0,
+        "php_version": "8.5.4",
+        "symfony_version": "8.1.15",
+        "architecture_fingerprint": null,
+        "fingerprint_version": null
+    },
+    "i18n": {
+        "default_locale": "en",
+        "available_locales": [
+            "en",
+            "de"
+        ],
+        "included_locales": [
+            "en"
+        ],
+        "requested_locale": "en",
+        "fallbacks": []
+    },
+    "analysis": {
+        "status": "violations",
+        "valid": false,
+        "complete": true
+    },
+    "export": {
+        "status": "complete"
+    },
+    "completeness": {
+        "architecture": "complete",
+        "diagnostics": "complete",
+        "references": "complete"
+    },
+    "summary": {
+        "module_count": 2,
+        "project_count": 0,
+        "finding_count": 1,
+        "diagnosis_count": 1,
+        "module_reference_count": 1,
+        "application_reference_count": 0
+    },
+    "architecture": {
+        "modules": [
+            {
+                "directory": "src/Module/Billing",
+                "descriptor": "src/Module/Billing/BillingModule.php",
+                "controllers": [],
+                "entities": [],
+                "id": "billing",
+                "class": "SillbeamFixturea25d053c466c\\Module\\Billing\\BillingModule",
+                "description": "",
+                "namespace": "SillbeamFixturea25d053c466c\\Module\\Billing",
+                "scope": "shared",
+                "project": null,
+                "enabled": true,
+                "active": null,
+                "inactive_reason": "unknown",
+                "declared_dependencies": [],
+                "observed_dependencies": [
+                    "SillbeamFixturea25d053c466c\\Module\\Orders\\OrdersModule"
+                ],
+                "activation_reasons": null,
+                "configuration": {
+                    "key": "shared:billing",
+                    "override_source": null,
+                    "enabled_override": null
+                },
+                "project_states": []
+            },
+            {
+                "directory": "src/Module/Orders",
+                "descriptor": "src/Module/Orders/OrdersModule.php",
+                "controllers": [],
+                "entities": [],
+                "id": "orders",
+                "class": "SillbeamFixturea25d053c466c\\Module\\Orders\\OrdersModule",
+                "description": "",
+                "namespace": "SillbeamFixturea25d053c466c\\Module\\Orders",
+                "scope": "shared",
+                "project": null,
+                "enabled": true,
+                "active": null,
+                "inactive_reason": "unknown",
+                "declared_dependencies": [],
+                "observed_dependencies": [],
+                "activation_reasons": null,
+                "configuration": {
+                    "key": "shared:orders",
+                    "override_source": null,
+                    "enabled_override": null
+                },
+                "project_states": []
+            }
+        ],
+        "projects": []
+    },
+    "diagnostics": {
+        "findings": [
+            {
+                "index": 0,
+                "rule": "code.undeclared_dependency",
+                "severity": "error",
+                "message": "/contract-fixture/application/src/Module/Billing/Invoice.php:1: Module \"billing\" uses \"SillbeamFixturea25d053c466c\\Module\\Orders\\Order\" from module \"orders\": does not declare a direct dependency.",
+                "context": {
+                    "class": "SillbeamFixturea25d053c466c\\Module\\Orders\\Order",
+                    "file": "/contract-fixture/application/src/Module/Billing/Invoice.php",
+                    "line": 1,
+                    "module": "SillbeamFixturea25d053c466c\\Module\\Billing\\BillingModule",
+                    "project": null,
+                    "target": "SillbeamFixturea25d053c466c\\Module\\Orders\\OrdersModule"
+                },
+                "location": {
+                    "path": "src/Module/Billing/Invoice.php",
+                    "line": 1,
+                    "column": null
+                },
+                "diagnosis_id": null,
+                "translations": {
+                    "en": {
+                        "message": "/contract-fixture/application/src/Module/Billing/Invoice.php:1: Module \"billing\" uses \"SillbeamFixturea25d053c466c\\Module\\Orders\\Order\" from module \"orders\": does not declare a direct dependency.",
+                        "hint": "Declare the target module as a direct dependency in the source module descriptor."
+                    }
+                }
+            }
+        ],
+        "diagnoses": [
+            {
+                "id": "D1",
+                "correlation_key": "sha256:v1:a7a6cd5b99b357aa1d6c500fc4a1a37dea4a2c0f903b12433f995085a8a4f5d7",
+                "correlation_version": 1,
+                "basis": "observed_reference",
+                "severity": "error",
+                "rule_codes": [
+                    "code.undeclared_dependency"
+                ],
+                "finding_indexes": [
+                    0
+                ],
+                "modules": [
+                    "SillbeamFixturea25d053c466c\\Module\\Billing\\BillingModule",
+                    "SillbeamFixturea25d053c466c\\Module\\Orders\\OrdersModule"
+                ],
+                "descriptors": {
+                    "SillbeamFixturea25d053c466c\\Module\\Billing\\BillingModule": "src/Module/Billing/BillingModule.php",
+                    "SillbeamFixturea25d053c466c\\Module\\Orders\\OrdersModule": "src/Module/Orders/OrdersModule.php"
+                },
+                "details": [
+                    {
+                        "finding_index": 0,
+                        "caution": false,
+                        "translations": {
+                            "en": {
+                                "problem": "Code uses another module without declaring it as a direct dependency. Reported class: SillbeamFixturea25d053c466c\\Module\\Orders\\Order. Module: SillbeamFixturea25d053c466c\\Module\\Billing\\BillingModule. Target: SillbeamFixturea25d053c466c\\Module\\Orders\\OrdersModule.",
+                                "impact": "Each module must declare the modules its code uses directly. No conflicting dependency was detected for this change."
+                            }
+                        }
+                    }
+                ],
+                "translations": {
+                    "en": {
+                        "title": "Undeclared module access",
+                        "category": "Dependency declaration",
+                        "problem": "Code uses another module without declaring it as a direct dependency. Reported class: SillbeamFixturea25d053c466c\\Module\\Orders\\Order. Module: SillbeamFixturea25d053c466c\\Module\\Billing\\BillingModule. Target: SillbeamFixturea25d053c466c\\Module\\Orders\\OrdersModule.",
+                        "impact": "Each module must declare the modules its code uses directly. No conflicting dependency was detected for this change.",
+                        "caution": null
+                    }
+                },
+                "resolutions": [
+                    {
+                        "id": "R1",
+                        "kind": "option",
+                        "files": [
+                            "src/Module/Billing/BillingModule.php"
+                        ],
+                        "configuration": [],
+                        "translations": {
+                            "en": {
+                                "steps": [
+                                    "In /contract-fixture/application/src/Module/Billing/BillingModule.php, add \\SillbeamFixturea25d053c466c\\Module\\Orders\\OrdersModule::class to the SillbeamModule dependencies list if this dependency is intended. Rerun architecture analysis after the change; check which modules are active."
+                                ]
+                            }
+                        }
+                    }
+                ]
+            }
+        ]
+    },
+    "references": {
+        "module": [
+            {
+                "id": "MR1",
+                "source_module": "SillbeamFixturea25d053c466c\\Module\\Billing\\BillingModule",
+                "target_class": "SillbeamFixturea25d053c466c\\Module\\Orders\\Order",
+                "source_file": "src/Module/Billing/Invoice.php",
+                "source_line": 1,
+                "target_module": "SillbeamFixturea25d053c466c\\Module\\Orders\\OrdersModule",
+                "declared": false,
+                "observed": true
+            }
+        ],
+        "application": []
+    },
+    "errors": [],
+    "extensions": {}
+}

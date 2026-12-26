@@ -1,4 +1,4 @@
-# Plugin architecture — v0.1.1
+# Plugin architecture — v0.1.2
 
 The extension is a presentation and execution adapter for the application's installed Core. Core owns domain rules, findings, diagnosis prose, resolutions and graph generation. The plugin owns host integration, scheduling, validation and presentation.
 
@@ -24,7 +24,7 @@ The extension is a presentation and execution adapter for the application's inst
 
 `SourceFiles` defines the common file policy for scheduling and fingerprints. `Fingerprint` hashes relevant saved contents and paths (including environment files), sorts entries, skips symlinks and dependencies, and fails beyond 10,000 directories / 100,000 files. Fingerprints before and after the architecture request detect changed disk evidence. This does not claim coverage of every possible external input to a Symfony application.
 
-Relevant text edits invalidate results immediately. Save, live-mode and filesystem events schedule checks according to settings. Composer changes trigger rediscovery. Dedicated environment-file watching feeds the same invalidation path. Language-only changes request a diagnostic refresh without rediscovering the application.
+Relevant text edits invalidate results immediately. Save, live-mode and filesystem events schedule checks according to settings. Composer changes trigger rediscovery. Dedicated environment-file watching feeds the same invalidation path. A Live language change invalidates diagnoses without rediscovering the application. With automatic checks enabled it queues a refresh. In manual mode the next **Run Check** uses the new locale.
 
 Legacy explanation loading uses a per-snapshot text cache, snapshot identity, generation/epoch checks, matching exit status and fingerprints before/after loading or reading cached text. A text error leaves the JSON summary available for retry. Auxiliary cancellation can preserve a completed architecture result. Doctor and graph requests have their own cancellation/generation guards. Source/application changes clear derived editor results, explanation text and graphs.
 

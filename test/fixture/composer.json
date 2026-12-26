@@ -1,8 +1,10 @@
 {
   "name": "sillbeam/vscode-integration-fixture",
+  "description": "Disposable Symfony application for the VS Code Legacy integration tests.",
+  "license": "MIT",
   "require": {
     "php": "^8.4",
-    "websign-dev/sillbeam-core": ">=0.3.0",
+    "websign-dev/sillbeam-core": "0.3.0",
     "symfony/framework-bundle": "^7.4",
     "symfony/console": "^7.4",
     "symfony/yaml": "^7.4"

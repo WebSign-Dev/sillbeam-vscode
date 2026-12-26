@@ -1,4 +1,4 @@
-# UI design contract — v0.1.1
+# UI design contract — v0.1.2
 
 The extension presents Core architecture results using VS Code theme tokens and native controls where possible. Architecture is a webview; Locations, Doctor and Graph use native trees. The status bar provides check status and access to Run Check. Commands have semantic icons and availability contexts.
 

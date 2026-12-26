@@ -20,6 +20,7 @@ export interface ArchitectureViewState {
   liveDiagnoses?: Pick<CoreLiveDocument, "analysis" | "export" | "completeness"> & {
     generation: number;
     groups: DiagnosisPresentation[];
+    ungroupedFindings: DiagnosisPresentation["findings"];
     openableFiles: string[];
     pathsUnavailable: boolean;
     exportIssues: string[];
@@ -30,6 +31,7 @@ export interface ArchitectureViewState {
   explanationError?: string;
   canRetryExplanation: boolean;
   detail?: string;
+  discoveryWarning?: string;
 }
 
 const commands = new Set([
@@ -198,6 +200,7 @@ body{overflow-y:auto;scrollbar-color:var(--vscode-scrollbarSlider-background) tr
 <div id="assessment" class="assessment" data-tone="neutral" role="status" aria-live="polite"><span id="status-symbol" class="status-symbol" aria-hidden="true">·</span><h1 id="status">${label("Loading")}</h1></div>
 <div class="metrics" aria-label="${label("Findings / Modules")}"><div class="metric"><strong id="findings">—</strong> <span id="findings-label" data-singular="${label("Finding")}" data-plural="${label("Findings")}">${label("Findings")}</span></div><span class="separator" aria-hidden="true">·</span><div class="metric"><strong id="modules">—</strong> <span id="modules-label" data-singular="${label("Module")}" data-plural="${label("Modules")}">${label("Modules")}</span></div></div>
 <div class="context"><div id="application" class="application"></div><div id="metadata" class="metadata"></div></div>
+<p id="discovery-warning" class="result-state" role="status" hidden></p>
 <div class="controls"><button id="run" class="primary" data-command="sillbeam.runCheck" disabled>${label("Run Check")}</button><button id="cancel" class="cancel" data-command="sillbeam.cancel" hidden>${label("Cancel")}</button></div>
 <details class="secondary"><summary>${label("More actions")}</summary><div class="secondary-actions"><button data-command="sillbeam.selectApplication">${label("Select application")}</button><button id="inspect" data-command="sillbeam.inspectModule" disabled>${label("Inspect module")}</button><button id="inspect-verbose" data-command="sillbeam.inspectModuleVerbose" disabled>${label("Inspect module (verbose)")}</button><button data-command="sillbeam.settings">${label("Settings")}</button><button data-command="sillbeam.reload">${label("Reload")}</button></div></details>
 <details id="detail" class="detail" hidden><summary>${label("Details")}</summary><p id="detail-text"></p></details>
@@ -213,7 +216,8 @@ data-files="${label("Affected files")}" data-configuration="${label("Configurati
 data-background="${label("Problem and background")}" data-technical-details="${label("Technical details")}"
 data-rules="${label("Rule codes")}" data-diagnosis-id="${label("Diagnosis ID")}"
 data-no-resolution="${label("Core did not provide a concrete resolution.")}"
-data-finding="${label("Finding")}" data-findings="${label("Findings")}"></div></section>
+data-finding="${label("Finding")}" data-findings="${label("Findings")}"
+data-ungrouped="${label("Findings without a Core diagnosis")}"></div></section>
 <p class="saved">${label("Saved files only")}</p>
 </main><script nonce="${nonce}">
 const vscode=acquireVsCodeApi();const el=id=>document.getElementById(id);
@@ -291,6 +295,23 @@ function renderDiagnoses(live){
       fileRows.push({file:value,text,button});
     }
   }
+  function renderFindings(parent,heading,findings,resolution){
+    append(parent,'h4',heading);
+    const list=append(parent,'ul',undefined,'diagnosis-findings');
+    for(const finding of findings){
+      const item=append(list,'li',finding.message);
+      if(finding.detail?.problem)append(item,'p',finding.detail.problem);
+      if(finding.detail?.impact)append(item,'p',finding.detail.impact,finding.detail.caution?'diagnosis-caution':undefined);
+      if(finding.hint && ![finding.detail?.problem,finding.detail?.impact,...(resolution?.steps??[])].includes(finding.hint))
+        append(item,'p',finding.hint);
+      if(finding.location){
+        const row=append(item,'div');
+        const link=append(row,'button',finding.location.path+':'+number.format(finding.location.line),'location-link');
+        link.type='button';
+        link.addEventListener('click',()=>vscode.postMessage({type:'openLocation',generation:live.generation,index:finding.index}));
+      }
+    }
+  }
   for(const group of live.groups){
     const article=append(region,'article',undefined,'diagnosis');
     append(article,'h3',group.title);
@@ -315,27 +336,16 @@ function renderDiagnoses(live){
     paragraph(details,labels.problem,group.problem);
     paragraph(details,labels.impact,group.impact);
     if(!resolution)paragraph(details,labels.caution,group.caution,'diagnosis-caution');
-    if(count){
-      append(details,'h4',labels.findings);
-      const list=append(details,'ul',undefined,'diagnosis-findings');
-      for(const finding of group.findings){
-        const item=append(list,'li',finding.message);
-        if(finding.detail?.problem)append(item,'p',finding.detail.problem);
-        if(finding.detail?.impact)append(item,'p',finding.detail.impact,finding.detail.caution?'diagnosis-caution':undefined);
-        if(finding.hint && ![finding.detail?.problem,finding.detail?.impact,...(resolution?.steps??[])].includes(finding.hint))
-          append(item,'p',finding.hint);
-        if(finding.location){
-          const row=append(item,'div');
-          const link=append(row,'button',finding.location.path+':'+number.format(finding.location.line),'location-link');
-          link.type='button';
-          link.addEventListener('click',()=>vscode.postMessage({type:'openLocation',generation:live.generation,index:finding.index}));
-        }
-      }
-    }
+    if(count)renderFindings(details,labels.findings,group.findings,resolution);
     append(details,'h4',labels.technicalDetails);
     const metadata=append(details,'ul',undefined,'diagnosis-paths');
     append(metadata,'li',labels.diagnosisId+' · '+group.id);
     if(group.ruleCodes.length)append(metadata,'li',labels.rules+' · '+group.ruleCodes.join(', '));
+  }
+  if(live.ungroupedFindings.length){
+    const ungrouped=append(region,'section');
+    ungrouped.id='ungrouped-findings';
+    renderFindings(ungrouped,labels.ungrouped,live.ungroupedFindings);
   }
   updateDiagnosisFiles(live.openableFiles);
 }
@@ -345,6 +355,7 @@ el('assessment').dataset.tone=s.tone;el('status').textContent=s.status;el('statu
 el('findings').textContent=s.findings===undefined?'—':new Intl.NumberFormat().format(s.findings);el('modules').textContent=s.modules===undefined?'—':new Intl.NumberFormat().format(s.modules);
 el('findings-label').textContent=s.findings===1?el('findings-label').dataset.singular:el('findings-label').dataset.plural;el('modules-label').textContent=s.modules===1?el('modules-label').dataset.singular:el('modules-label').dataset.plural;
 el('application').textContent=s.application;el('application').title=s.applicationPath??s.application;el('metadata').textContent=[s.coreVersion?'Core '+s.coreVersion:'',s.durationMs===undefined?'':s.durationMs+' ms'].filter(Boolean).join(' · ');el('metadata').title=s.checkedAt??'';
+el('discovery-warning').hidden=!s.discoveryWarning;el('discovery-warning').textContent=s.discoveryWarning??'';
 el('run').disabled=!s.canRun;el('cancel').hidden=!s.busy;el('inspect').disabled=!s.canInspect;el('inspect-verbose').disabled=!s.canInspect;el('result-state').textContent=s.explanationState;el('result-state').hidden=s.explanationPhase==='ready';el('retry').hidden=!s.canRetryExplanation;el('explanation-error').hidden=!s.explanationError;el('explanation-error').textContent=s.explanationError??'';el('explanation-text').hidden=s.explanationText===undefined;if(el('explanation-text').textContent!==(s.explanationText??''))el('explanation-text').textContent=s.explanationText??'';el('detail').hidden=!s.detail;el('detail-text').textContent=s.detail??'';
 });vscode.postMessage({type:'ready'});
 </script></body></html>`;

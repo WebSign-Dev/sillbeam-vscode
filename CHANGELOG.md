@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.1.2
+
+### Fixed
+
+- Changing the diagnosis language in manual mode waits for the next **Run Check**. Cancelling application selection keeps the previous application, and automatic discovery preserves it while it remains available.
+- Show when workspace discovery hits a search limit, even if an application was found. Offer a specific `composer install` hint when Core is declared or locked and its installation is missing.
+- Reject inconsistent Legacy architecture, Live and Doctor results. Show partial Live results as incomplete, including any findings that Core could not assign to a diagnosis group.
+- Clear stale findings and source locations when Explorer deletes an analyzed file or folder. When automatic checks are enabled, refresh the results once for the deletion.
+
+### Packaging and verification
+
+- Verify the shared VSIX and its checksum before extracting it in CI. Refresh locked packaging dependencies and ship precompiled schema validators with their runtime helpers.
+- Exercise the installed VSIX with stable Core 0.3.0 and 0.4.0, including the Billing → Orders diagnosis and correction. Prepare Windows Composer fixtures without a command shell.
+
+[Release notes for v0.1.2](docs/releases/v0.1.2.md)
+
 ## 0.1.1
 
 - Add an animated VS Code demo and three screenshots to the English and German READMEs. The demo shows how to diagnose and declare a missing Symfony module dependency, then verify the result.

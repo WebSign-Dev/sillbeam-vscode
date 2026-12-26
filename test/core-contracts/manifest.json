@@ -1,0 +1,182 @@
+{
+    "revision": "50d9f9be2508db6bb05dd65e619e241e2c08fc0f",
+    "php": "8.5.4",
+    "cases": [
+        {
+            "profile": "legacy",
+            "case": "billing-orders-violation",
+            "file": "legacy-billing-orders-violation.json",
+            "exit": 1,
+            "accepted": true,
+            "sha256": "7018baf782fc859b30036c848d2f3d1522e26fc4041c79a0e3fb1943f6b8c342"
+        },
+        {
+            "profile": "live",
+            "case": "billing-orders-violation",
+            "file": "live-billing-orders-violation.json",
+            "exit": 1,
+            "accepted": true,
+            "sha256": "f5d83ebd597daebfc1ccb2e409c552512bad64ad3b4057d1f346f09d97ec0f3b"
+        },
+        {
+            "profile": "legacy",
+            "case": "billing-orders-valid",
+            "file": "legacy-billing-orders-valid.json",
+            "exit": 0,
+            "accepted": true,
+            "sha256": "be2f168737bd2fff0a07037190b7549708cb52b134de91bec2dff85a94f372e1"
+        },
+        {
+            "profile": "live",
+            "case": "billing-orders-valid",
+            "file": "live-billing-orders-valid.json",
+            "exit": 0,
+            "accepted": true,
+            "sha256": "ea7a54a796c7d11e4113da4bddc27fccb00e304b475ce6afe9ecf4d3f1083b35"
+        },
+        {
+            "profile": "legacy",
+            "case": "valid-empty",
+            "file": "legacy-valid-empty.json",
+            "exit": 0,
+            "accepted": true,
+            "sha256": "889b7f238644f23d5fdaf50b8c94ffff18dfd5c8db70e9fdd2e17dc19440702e"
+        },
+        {
+            "profile": "live",
+            "case": "valid-empty",
+            "file": "live-valid-empty.json",
+            "exit": 0,
+            "accepted": true,
+            "sha256": "d190658a8f15e76265566407171114d7a0c21d2055ed02376a522dfe76788f6d"
+        },
+        {
+            "profile": "legacy",
+            "case": "unavailable-with-finding",
+            "file": "legacy-unavailable-with-finding.json",
+            "exit": 2,
+            "accepted": true,
+            "sha256": "df07c9c3937afea95ef5c57adad13c27e610eefaf5988754c02737c70bc76fbf"
+        },
+        {
+            "profile": "live",
+            "case": "unavailable-with-finding",
+            "file": "live-unavailable-with-finding.json",
+            "exit": 2,
+            "accepted": true,
+            "sha256": "172aa374ce148b1db6a1ed513c704f0071e1e6ae68a5d7cb2fe0a31cfd25fded"
+        },
+        {
+            "profile": "legacy",
+            "case": "invalid-configuration",
+            "file": "legacy-invalid-configuration.json",
+            "exit": 2,
+            "accepted": true,
+            "sha256": "d1a5a7508e3b3a623ba79656f60fdf79533a3897b759bcd35adf79572dfce68e"
+        },
+        {
+            "profile": "live",
+            "case": "unavailable-without-finding",
+            "file": "live-unavailable-without-finding.json",
+            "exit": 2,
+            "accepted": true,
+            "sha256": "ad9fb3942912f76b28144b1c083ad00bea0cccaecd4683cb80100d2f70e92810"
+        },
+        {
+            "profile": "live",
+            "case": "partial-valid",
+            "file": "live-partial-valid.json",
+            "exit": 3,
+            "accepted": true,
+            "sha256": "da6bf62d9ba3e9fa059e2d1e2742ee3efe22f17f0cc735ee0c2835951bfa9394"
+        },
+        {
+            "profile": "doctor",
+            "case": "verified",
+            "file": "doctor-verified.json",
+            "exit": 0,
+            "accepted": true,
+            "sha256": "4627956598161cc15590d5f5fa53c924c7936b8b24089b3ee07c6ee3d07aac17"
+        },
+        {
+            "profile": "doctor",
+            "case": "action-required",
+            "file": "doctor-action-required.json",
+            "exit": 1,
+            "accepted": true,
+            "sha256": "0ef9dfc8ffc5ac8ca593474d9f498cda867397ba1337077b12b7135746521a1c"
+        },
+        {
+            "profile": "doctor",
+            "case": "repeated-service-check",
+            "file": "doctor-repeated-service-check.json",
+            "exit": 2,
+            "accepted": true,
+            "sha256": "ccd7087229a7c4cd872cc6c8cc7e867c0be9ec0ec64d01b49b5a91d3fc5eaaf0"
+        },
+        {
+            "profile": "doctor",
+            "case": "empty-checks-usage",
+            "file": "doctor-empty-checks-usage.json",
+            "exit": 2,
+            "accepted": true,
+            "sha256": "75f4fb0baa2b6eae1d13a02f2224c8e11dad93ed7073647653c59d68899c58fe"
+        },
+        {
+            "profile": "live",
+            "case": "invalid-valid-with-finding",
+            "file": "live-invalid-valid-with-finding.json",
+            "exit": 0,
+            "accepted": false,
+            "sha256": "e19bf49cfd70cec6c6390026eb58c418300f31b4497a2ab960d8086afb8c3f78"
+        },
+        {
+            "profile": "live",
+            "case": "invalid-missing-diagnosis",
+            "file": "live-invalid-missing-diagnosis.json",
+            "exit": 1,
+            "accepted": false,
+            "sha256": "f0d652500e33397356272704ee14f7b35cf4fed5d548bfcc507751e82af38d6c"
+        },
+        {
+            "profile": "live",
+            "case": "invalid-nonreciprocal-diagnosis",
+            "file": "live-invalid-nonreciprocal-diagnosis.json",
+            "exit": 1,
+            "accepted": false,
+            "sha256": "89d3a09ef763fc1d9697a3643022f02f05e88356856db8ee8c5a671498899494"
+        },
+        {
+            "profile": "live",
+            "case": "invalid-finding-count",
+            "file": "live-invalid-finding-count.json",
+            "exit": 1,
+            "accepted": false,
+            "sha256": "649f06aef64fa7f6398987ddc3fc609b640aa1a73578537aaa91da21c1cbef1f"
+        },
+        {
+            "profile": "legacy",
+            "case": "invalid-valid-with-finding",
+            "file": "legacy-invalid-valid-with-finding.json",
+            "exit": 0,
+            "accepted": false,
+            "sha256": "1cf952931d2ca98e59eb713ecfc3cb30370e8c2c56d26ee54a6e35a2eb204ed0"
+        },
+        {
+            "profile": "doctor",
+            "case": "invalid-verified-with-action",
+            "file": "doctor-invalid-verified-with-action.json",
+            "exit": 0,
+            "accepted": false,
+            "sha256": "713744363f23e971d5f427b5c2bbc20fa3d2244e1899d17e2640a4fa61242e43"
+        },
+        {
+            "profile": "doctor",
+            "case": "invalid-empty-verified",
+            "file": "doctor-invalid-empty-verified.json",
+            "exit": 0,
+            "accepted": false,
+            "sha256": "5d61c2c5916bb538533ae9da1e146361740a0e58dc8838b7193d200c1254dc54"
+        }
+    ]
+}

@@ -1,5 +1,6 @@
 import * as vscode from "vscode";
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import type { SillbeamController } from "../../src/extension";
 export async function run(): Promise<void> {
   assert.equal(
@@ -24,5 +25,9 @@ export async function run(): Promise<void> {
       if (extension.isActive) throw e;
     }
   }
-  console.log("PASS: real untrusted workspace runs no Core analysis.");
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  const log = process.env.SILLBEAM_TEST_CORE_START_LOG;
+  assert.ok(log);
+  assert.equal(existsSync(log), false);
+  console.log("PASS: real untrusted workspace started 0 Core processes.");
 }

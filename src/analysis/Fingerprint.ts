@@ -4,11 +4,12 @@ import { readdir } from "node:fs/promises";
 import path from "node:path";
 import { Application, inside } from "../core/CoreDetector";
 import { isRelevantFile, excludedSourceDirectories } from "./SourceFiles";
+import type { SourceEvidence } from "./SourceEvidence";
 /** Saved source/configuration evidence; never follows directory symlinks. */
 export async function fingerprint(
   app: Application,
   signal?: AbortSignal,
-  sourceDirectories?: Set<string>,
+  sourceEvidence?: SourceEvidence,
 ): Promise<string> {
   const hash = createHash("sha256");
   const queue = [app.root];
@@ -31,13 +32,14 @@ export async function fingerprint(
       } else if (entry.isFile() && isRelevantFile(app, file)) {
         if (++files > 100000)
           throw new Error("Source snapshot file limit exceeded");
-        sourceDirectories?.add(dir);
+        const relative = path.relative(app.root, file);
+        sourceEvidence?.add(relative.split(path.sep));
         const content = createHash("sha256");
         for await (const chunk of createReadStream(file, { signal }))
           content.update(chunk);
         hash.update(
           JSON.stringify([
-            path.relative(app.root, file),
+            relative,
             content.digest("hex"),
           ]),
         );

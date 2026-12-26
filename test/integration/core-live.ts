@@ -22,6 +22,11 @@ export async function run(): Promise<void> {
   const config = vscode.workspace.getConfiguration("sillbeam");
   const setLanguage = (value: string) =>
     config.update("language", value, vscode.ConfigurationTarget.Workspace);
+  const setAutomatic = (value: boolean) =>
+    config.update("automatic", value, vscode.ConfigurationTarget.Workspace);
+  const starts = async (): Promise<string[][]> =>
+    (await readFile(process.env.SILLBEAM_TEST_CORE_START_LOG!, "utf8")).trim()
+      .split("\n").map((line) => JSON.parse(line));
   const snapshots = controller.coordinator.snapshots;
   const live = () => snapshots.current?.report.coreData;
   const locale = () => live()?.i18n.included_locales[0];
@@ -32,7 +37,7 @@ export async function run(): Promise<void> {
   try {
     assert.equal(ui, process.env.SILLBEAM_TEST_LOCALE);
     await until(() => locale() === ui, "Initial Live v1 snapshot using auto");
-    const app = controller.coordinator.application!;
+    let app = controller.coordinator.application!;
     const invalidRequest = await new CoreCliClient("php", 10000).run(
       app, ["sillbeam:api", "--profile=live", "--locale=zz", "--schema-version=1"],
       new AbortController().signal,
@@ -41,15 +46,39 @@ export async function run(): Promise<void> {
     assert.equal(invalidRequest.stdout.trim(), "");
     assert.equal(live()!.analysis.status, "violations");
     assert.equal(live()!.export.status, "complete");
+    const beforeAutomaticChange = (await starts()).length;
     await setLanguage(other);
     await until(() => locale() === other, "Live snapshot after explicit language change");
     assert.equal(controller.coordinator.application, app);
+    assert.deepEqual((await starts()).slice(beforeAutomaticChange).map(([command]) => command),
+      ["sillbeam:api:capabilities", "sillbeam:api"]);
     await controller.runCheck();
     await until(() => controller.coordinator.phase === "running", "Live check in progress");
     await setLanguage(ui);
     await until(() => locale() === ui, "Replacement Live snapshot after running check");
     assert.equal(controller.coordinator.application, app);
+
+    await setAutomatic(false);
+    await until(() => controller.coordinator.phase === "idle" &&
+      controller.coordinator.application?.root === app.root, "Application reloaded in manual mode");
+    app = controller.coordinator.application!;
+    await vscode.commands.executeCommand("sillbeam.runCheck");
+    await until(() => locale() === ui, "Manual Live snapshot before language change");
+    const beforeManualChange = (await starts()).length;
+    await setLanguage(other);
+    await until(() => controller.coordinator.phase === "stale", "Language change marked findings stale");
+    assert.equal(Boolean(snapshots.current), false);
+    assert.equal(controller.diagnostics.locations.length, 0);
+    await pause(500);
+    assert.equal((await starts()).length, beforeManualChange);
+    await vscode.commands.executeCommand("sillbeam.runCheck");
+    await until(() => locale() === other, "Manual Live check picks up the new language");
+    assert.deepEqual((await starts()).slice(beforeManualChange).map(([command]) => command),
+      ["sillbeam:api:capabilities", "sillbeam:api"]);
+    console.log("PASS: language change started 0 Core processes in manual mode and 2 in automatic mode (capabilities and Live).");
     await setLanguage("auto");
+    await setAutomatic(true);
+    await until(() => locale() === ui, "Automatic Live snapshot after restoring settings");
 
     await vscode.commands.executeCommand("sillbeam.architecture.focus");
     await pause(500);
@@ -215,8 +244,11 @@ $loader->addPsr4('AuditExternal\\\\Module\\\\', ${JSON.stringify(external.replac
       await pause(1000);
       await check();
       await until(() => live()?.analysis.status === "valid" && live()?.export.status === "partial", "Valid partial Live result outside app");
-      const lastCheck = german ? "bei letzter Prüfung" : "at last check";
-      assert.ok(controller.architectureState().status.includes(lastCheck));
+      const partialExport = german ? "unvollständiger Export" : "incomplete export";
+      assert.equal(controller.architectureState().tone, "incomplete");
+      assert.ok(controller.architectureState().status.includes(partialExport));
+      await until(() => evaluate("document.getElementById('assessment').dataset.tone === 'incomplete'"), "Partial valid result is visibly incomplete");
+      console.log("PASS: valid architecture with a partial export has an incomplete assessment in the webview.");
       const savedGeneration = snapshots.current!.generation;
       await writeFile(path.join(moduleA, "Consumer.php"), "<?php namespace AuditExternal\\Module\\A; final class Consumer { public \\AuditExternal\\Module\\B\\Target $target; }");
       await pause(300);
@@ -224,7 +256,7 @@ $loader->addPsr4('AuditExternal\\\\Module\\\\', ${JSON.stringify(external.replac
       assert.ok(controller.architectureState().liveDiagnoses?.pathsUnavailable);
       await check();
       await until(() => live()?.analysis.status === "violations" && live()?.export.status === "partial", "External edit changes explicitly refreshed verdict");
-      assert.ok(controller.architectureState().status.includes(lastCheck));
+      assert.ok(controller.architectureState().status.includes(partialExport));
       assert.ok(live()?.diagnostics.findings.every((f) => f.location === null));
 
       await writeFile(uri.fsPath, saved);
@@ -232,7 +264,12 @@ $loader->addPsr4('AuditExternal\\\\Module\\\\', ${JSON.stringify(external.replac
       await writeFile(consolePath, savedConsole.replace("<?php", `<?php
 $modeFile = dirname(__DIR__).'/var/audit-live-mode';
 if (in_array('sillbeam:api', $argv, true) && is_file($modeFile)) {
-    if (file_get_contents($modeFile) === 'fail') {
+    $mode = file_get_contents($modeFile);
+    if (str_starts_with($mode, 'report:')) {
+        readfile(dirname(__DIR__).'/var/audit-live-response.json');
+        exit((int) substr($mode, 7));
+    }
+    if ($mode === 'fail') {
         fwrite(STDERR, 'PRIVATE_TEST_VALUE');
         exit(4);
     }
@@ -244,6 +281,33 @@ if (in_array('sillbeam:api', $argv, true) && is_file($modeFile)) {
       await check();
       await until(() => live()?.export.status === "complete", "Restored fixture before process failures");
       await mkdir(varDir, { recursive: true });
+      const response = path.join(varDir, "audit-live-response.json");
+      const actual = live()!;
+      const invalid = { ...actual, analysis: { status: "valid", complete: true, valid: true } };
+      await writeFile(response, JSON.stringify(invalid));
+      await writeFile(mode, "report:0");
+      await check();
+      await until(() => controller.coordinator.phase === "error", "Contradictory Core success rejected in the host");
+      assert.match(controller.architectureState().detail ?? "", /verdict/);
+      assert.equal(live(), undefined);
+      await until(() => evaluate("document.getElementById('assessment').dataset.tone === 'error'"), "Rejected report is visibly an execution error");
+
+      const partial = structuredClone(actual);
+      partial.export.status = "partial";
+      partial.completeness.diagnostics = "partial";
+      partial.diagnostics.diagnoses = [];
+      partial.summary.diagnosis_count = 0;
+      for (const finding of partial.diagnostics.findings) finding.diagnosis_id = null;
+      await writeFile(response, JSON.stringify(partial));
+      await writeFile(mode, "report:3");
+      await check();
+      await until(() => !!live()?.diagnostics.findings.length, "Partial report with ungrouped findings accepted in the host");
+      const ungrouped = controller.architectureState().liveDiagnoses?.ungroupedFindings;
+      assert.equal(ungrouped?.length, partial.summary.finding_count);
+      assert.equal(controller.architectureState().tone, "incomplete");
+      await until(() => evaluate(`document.querySelector('#ungrouped-findings')?.textContent.includes(${JSON.stringify(ungrouped![0].message)})`), "Ungrouped finding is visibly reported");
+      console.log("PASS: contradictory success is rejected and ungrouped partial findings remain visible in the webview.");
+      await rm(response);
       await writeFile(mode, "fail");
       await check();
       await until(() => controller.coordinator.phase === "error", "Live CLI failure");
@@ -270,6 +334,7 @@ if (in_array('sillbeam:api', $argv, true) && is_file($modeFile)) {
     } finally {
       await rm(mode, { force: true });
       await rm(started, { force: true });
+      await rm(path.join(varDir, "audit-live-response.json"), { force: true });
       await writeFile(uri.fsPath, saved);
       await writeFile(settingsFile, savedSettings);
       await writeFile(consolePath, savedConsole);
