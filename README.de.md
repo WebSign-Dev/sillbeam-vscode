@@ -1,7 +1,7 @@
 <a id="readme-top"></a>
 
 <p align="center">
-  <a href="https://sillbeam.dev/"><img src="resources/icon.png" width="128" height="128" alt="Sillbeam-Logo"></a>
+  <a href="https://www.sillbeam.dev/"><img src="resources/icon.png" width="128" height="128" alt="Sillbeam-Logo"></a>
 </p>
 
 <div align="center">
@@ -17,7 +17,7 @@
 
 **Die Symfony-Architektur verstehen, direkt im Editor.**
 
-[**Visual Studio Marketplace**](https://marketplace.visualstudio.com/items?itemName=WebSign-Dev.sillbeam-for-vs-code) · [English](README.md) · [Dokumentation](docs/README.md) · [Sillbeam](https://sillbeam.dev/) · [Fehler melden](https://github.com/WebSign-Dev/sillbeam-vscode/issues)
+[**Visual Studio Marketplace**](https://marketplace.visualstudio.com/items?itemName=WebSign-Dev.sillbeam-for-vs-code) · [English](README.md) · [Dokumentation](docs/README.md) · [Sillbeam](https://www.sillbeam.dev/) · [Fehler melden](https://github.com/WebSign-Dev/sillbeam-vscode/issues)
 
 </div>
 

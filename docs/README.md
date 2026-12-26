@@ -1,6 +1,6 @@
 # Documentation — v0.1.2
 
-[Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=WebSign-Dev.sillbeam-for-vs-code) · [Sillbeam](https://sillbeam.dev/) · [Core documentation](https://docs.sillbeam.dev/)
+[Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=WebSign-Dev.sillbeam-for-vs-code) · [Sillbeam](https://www.sillbeam.dev/) · [Core documentation](https://docs.sillbeam.dev/)
 
 ## Users
 
