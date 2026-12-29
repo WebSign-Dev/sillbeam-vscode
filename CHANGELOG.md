@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.3
+
+- Link directly to the canonical homepage at `https://www.sillbeam.dev/` from the extension metadata and packaged README.
+
+[Release notes for v0.1.3](docs/releases/v0.1.3.md)
+
 ## 0.1.2
 
 ### Fixed

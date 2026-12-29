@@ -56,10 +56,10 @@ Die veröffentlichte Erweiterung gibt es im [Visual Studio Marketplace](https://
 code --install-extension WebSign-Dev.sillbeam-for-vs-code
 ```
 
-[GitHub Releases](https://github.com/WebSign-Dev/sillbeam-vscode/releases) listet die auf GitHub veröffentlichten Versionen. Für den Checkout von 0.1.2 [lokal ein VSIX bauen](docs/development.md) und über **Erweiterungen → … → Aus VSIX installieren…** oder per Kommando installieren:
+[GitHub Releases](https://github.com/WebSign-Dev/sillbeam-vscode/releases) listet die auf GitHub veröffentlichten Versionen. Für den Checkout von 0.1.3 [lokal ein VSIX bauen](docs/development.md) und über **Erweiterungen → … → Aus VSIX installieren…** oder per Kommando installieren:
 
 ```sh
-code --install-extension sillbeam-for-vs-code-0.1.2.vsix
+code --install-extension sillbeam-for-vs-code-0.1.3.vsix
 ```
 
 ### Voraussetzungen
@@ -114,7 +114,7 @@ Die weiterführende Dokumentation ist auf Englisch.
 | --- | --- |
 | [Benutzerhandbuch und Fehlerbehebung](docs/user-guide.md) | [Entwicklung, Tests und Paketierung](docs/development.md) |
 | [Core-Dokumentation](https://docs.sillbeam.dev/) | [Architektur der Erweiterung](docs/architecture.md) |
-| [Versionshinweise](docs/releases/v0.1.2.md#deutsch) · [Changelog](CHANGELOG.md) | [Core-Integration und Schemas](docs/reference/README.md) |
+| [Versionshinweise](docs/releases/v0.1.3.md#deutsch) · [Changelog](CHANGELOG.md) | [Core-Integration und Schemas](docs/reference/README.md) |
 | [Fehler melden](https://github.com/WebSign-Dev/sillbeam-vscode/issues) | [Mitwirkung](CONTRIBUTING.md) · [Sicherheit](SECURITY.md) |
 
 ## Lizenz
