@@ -7,8 +7,8 @@ const md = new MarkdownIt({ html: true });
 const root = process.cwd();
 const manifest = JSON.parse(fs.readFileSync('package.json'));
 const homepagePages = new Set(['README.md', 'README.de.md', path.join('docs', 'README.md')]);
-const formerHomepageHosts = new Set(['www.sillbeam.dev', 'getsillbeam.websign.de']);
-assert.equal(manifest.homepage, 'https://sillbeam.dev/', 'Package homepage must use the canonical Sillbeam URL');
+const formerHomepageHosts = new Set(['sillbeam.dev', 'getsillbeam.websign.de']);
+assert.equal(manifest.homepage, 'https://www.sillbeam.dev/', 'Package homepage must use the canonical Sillbeam URL');
 function walk(dir) {
  return fs.readdirSync(dir, {withFileTypes:true}).flatMap(entry => {
   const file=path.join(dir,entry.name);
